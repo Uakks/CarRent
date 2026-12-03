@@ -1,17 +1,44 @@
-from typing import Any
+import uuid
 
-from django.db.models import Model, DateTimeField
-from django.utils import timezone as django_timezone
+from django.db import models, router
+from django.utils import timezone
 
-# Create your models here.
-class AbstractBaseModel(Model):
-    created_at = DateTimeField(auto_now_add=True)
-    updated_at = DateTimeField(auto_now=True)
-    deleted_at = DateTimeField(null=True, blank=True)
+
+class Language(models.TextChoices):
+    ENGLISH = "en", "English"
+    RUSSIAN = "ru", "Russian"
+    KAZAKH = "kk", "Kazakh"
+
+
+class TimestampedModel(models.Model):
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         abstract = True
 
-    def delete(self, *args: tuple[Any, ...], **kwargs: dict[Any, Any]) -> None:
-        self.deleted_at = django_timezone.now()
-        self.save(update_fields=['deleted_at'])
+    def delete(self, using=None, keep_parents=False):
+        if self._state.adding or self.pk is None:
+            raise ValueError(f"{self.__class__.__name__} must be saved before deletion.")
+
+        using = using or router.db_for_write(type(self), instance=self)
+        now = timezone.now()
+        count = (
+            type(self)._base_manager.using(using)
+            .filter(pk=self.pk, deleted_at__isnull=True)
+            .update(deleted_at=now, updated_at=now)
+        )
+        if count:
+            self.deleted_at = self.updated_at = now
+        return count, {self._meta.label: count} if count else {}
+
+
+class UUIDModel(TimestampedModel):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    class Meta:
+        abstract = True
+
+
+AbstractBaseModel = TimestampedModel

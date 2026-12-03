@@ -1,21 +1,40 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-# Register your models here.
+from apps.abstracts.admin import TimestampedModelAdminMixin
+
 from .models import CustomUser
 
-class CustomUserAdmin(UserAdmin):
-    model = CustomUser
-    ordering = ('email', )
-    list_display = ('email', 'full_name', 'is_staff')
-    list_filter = ('full_name',)
-    search_fields = ('email', 'full_name')
-    readonly_fields = ('id', 'created_at', 'updated_at', 'deleted_at',)
+
+@admin.register(CustomUser)
+class CustomUserAdmin(TimestampedModelAdminMixin, UserAdmin):
+    ordering = ("email",)
+    list_display = (
+        "email", "first_name", "last_name", "phone", "preferred_language", "is_staff", "is_active",
+    )
+    list_filter = TimestampedModelAdminMixin.list_filter + (
+        "is_staff", "is_superuser", "is_active", "preferred_language", "groups",
+    )
+    search_fields = ("email", "first_name", "last_name", "phone", "id__exact")
+    readonly_fields = ("id", "last_login", "date_joined") + TimestampedModelAdminMixin.readonly_fields
     fieldsets = (
-        (None, {'fields': ('email', 'password')}), 
-        ("Personal_info", {'fields': ("full_name",)}), 
-        ("Permissions", {'fields': ('is_active', 'is_staff', 'is_superuser')}), 
-        ("Important dates", {'fields': ('last_login',)}),
+        (None, {"fields": ("email", "password")}),
+        ("Personal information", {"fields": ("first_name", "last_name", "phone", "preferred_language")}),
+        ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
+        ("History", {"fields": (
+            "id", "date_joined", "last_login", "created_at", "updated_at", "deleted_at",
+        ), "classes": ("collapse",)}),
+    )
+    add_fieldsets = (
+        (None, {
+            "classes": ("wide",),
+            "fields": (
+                "email", "first_name", "last_name", "phone", "preferred_language",
+                "usable_password", "password1", "password2",
+            ),
+        }),
     )
 
-admin.site.register(CustomUser, CustomUserAdmin)
+    @admin.action(permissions=["archive"], description="Archive selected records")
+    def archive_selected(self, request, queryset):
+        super().archive_selected(request, queryset.exclude(pk=request.user.pk))

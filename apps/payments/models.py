@@ -1,56 +1,116 @@
 import uuid
+from decimal import Decimal
+
+from django.core.validators import MinLengthValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
-from apps.abstracts.models import AbstractBaseModel
+
+from apps.abstracts.models import UUIDModel
 
 
-class Payment(AbstractBaseModel):
+class Payment(UUIDModel):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PAID = "paid", "Paid"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
 
-    payment_id = models.UUIDField(
-        primary_key=True,
-        default=uuid.uuid4,
-        editable=False,
-        verbose_name='Payment_ID'
-    )
     order = models.ForeignKey(
-        'orders.Order',
-        on_delete=models.CASCADE,
-        related_name='payments',
-        null=True,
-        blank=True,
-        verbose_name='Order'
+        "orders.RentalOrder",
+        on_delete=models.PROTECT,
+        related_name="payments",
     )
-    start_datetime = models.DateTimeField(
-        verbose_name='Start Datetime'
-    )
-
-    total_price =models.DecimalField (
-        max_digits=10,
+    amount = models.DecimalField(
+        max_digits=12,
         decimal_places=2,
-        verbose_name='Total Price'
+        validators=[MinValueValidator(Decimal("0.00"))],
     )
+    currency = models.CharField(max_length=3, validators=[MinLengthValidator(3)])
+    provider = models.CharField(max_length=50, default="manual")
+    provider_payment_id = models.CharField(max_length=150, null=True, blank=True)
+    idempotency_key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
 
-    paid_at = models.DateTimeField(
-        null=True,
-        blank=True,
-        verbose_name='Paid At'
-    )
+    # The existing payment API exposes these timestamps.
+    start_datetime = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        verbose_name = 'Payment'
-        verbose_name_plural = 'Payments'
-        ordering = ['-created_at']
-    @property
-    def is_paid(self) -> bool:
-        return self.paid_at is not None
-    
-    def mark_as_paid(self) -> None:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "provider_payment_id"],
+                name="payment_unique_provider_id",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gte=0),
+                name="payment_nonnegative_amount",
+            ),
+        ]
 
-        self.paid_at = timezone.now()
-        self.save(update_fields=['paid_at','updated_at'])
+    @property
+    def payment_id(self):
+        return self.pk
+
+    @property
+    def total_price(self):
+        return self.amount
+
+    @total_price.setter
+    def total_price(self, value):
+        self.amount = value
+
+    @property
+    def is_paid(self):
+        return self.status == self.Status.PAID
+
+    def mark_as_paid(self):
+        paid_at = timezone.now()
+        updated = type(self).objects.using(self._state.db).filter(
+            pk=self.pk,
+            status=self.Status.PENDING,
+            deleted_at__isnull=True,
+        ).update(status=self.Status.PAID, paid_at=paid_at, updated_at=paid_at)
+        if updated:
+            self.status = self.Status.PAID
+            self.paid_at = paid_at
+            self.updated_at = paid_at
+        return bool(updated)
 
     def __str__(self):
-        status = "Paid" if self.is_paid else "Unpaid"
-        return f"Payment {self.payment_id} | {self.total_price} | {status}"
+        return f"Payment {self.pk}"
 
 
+class Refund(UUIDModel):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refunds")
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    provider_refund_id = models.CharField(max_length=150, null=True, blank=True)
+    idempotency_key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    reason = models.CharField(max_length=30)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["payment", "provider_refund_id"],
+                name="refund_unique_provider_id",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="refund_positive_amount",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Refund {self.pk}"

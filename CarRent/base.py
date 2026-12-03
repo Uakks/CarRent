@@ -17,9 +17,12 @@ from CarRent.conf import *
 BASE_DIR = Path(__file__).resolve().parent.parent
 ROOT_URLCONF = 'CarRent.urls'
 AUTH_USER_MODEL = 'users.CustomUser'
+AUTHENTICATION_BACKENDS = ['apps.users.backends.ActiveUserBackend']
 WSGI_APPLICATION = 'CarRent.wsgi.application'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 STATIC_URL = 'static/'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 # SECURITY WARNING: keep the secret key used in production secret!
 # SECURITY WARNING: don't run with debug turned on in production!
@@ -38,9 +41,13 @@ DJANGO_AND_THIRD_PARTY_APPS = [
 PROJECT_APPS = [
     'apps.abstracts.apps.AbstractsConfig',
     'apps.users.apps.UsersConfig',
+    'apps.categories.apps.CategoriesConfig',
     'apps.cars.apps.CarsConfig',
-    'apps.orders.apps.OrdersConfig',      
+    'apps.orders.apps.OrdersConfig',
     'apps.payments.apps.PaymentsConfig',
+    'apps.favourites.apps.FavouritesConfig',
+    'apps.matching.apps.MatchingConfig',
+    'apps.reviews.apps.ReviewsConfig',
 ]
 
 INSTALLED_APPS = DJANGO_AND_THIRD_PARTY_APPS + PROJECT_APPS
