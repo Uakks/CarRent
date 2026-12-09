@@ -22,13 +22,15 @@ from django.urls import path, include
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('apps.payments.urls')),
-    path('api/', include('apps.categories.urls')),
-    path('api/', include('apps.cars.urls')),
-    path('api/', include('apps.orders.urls')),
-    path('api/', include('apps.favourites.urls')),
-    path('api/', include('apps.matching.urls')),
-    path('api/', include('apps.reviews.urls')),
     path('api/', include('apps.users.urls')),
+    # Uncomment the line of your app together with its urls.py
+    # (the app's urls.py registers its ViewSets under "v1/").
+    # path('api/categories/', include('apps.categories.urls')),
+    path('api/cars/', include('apps.cars.urls')),
+    # path('api/orders/', include('apps.orders.urls')),
+    path('api/favourites/', include('apps.favourites.urls')),
+    # path('api/matching/', include('apps.matching.urls')),
+    # path('api/reviews/', include('apps.reviews.urls')),
 ]
 
 if settings.DEBUG:
