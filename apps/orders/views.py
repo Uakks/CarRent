@@ -29,9 +29,9 @@ class RentalOrderViewSet(DRFResponseMixin, ViewSet):
         extra = self.object_permissions.get(self.action)
         return [IsAuthenticated()] + ([extra()] if extra else [])
 
-    @validate_serializer_data(RentalOrderFilterSerializer, source="query_params")
-    def list(self, request, *args, serializer, **kwargs):
-        filters, user = serializer.validated_data, request.user
+    @validate_serializer_data(RentalOrderFilterSerializer)
+    def list(self, request, *args, **kwargs):
+        filters, user = kwargs["validated_data"], request.user
         queryset = ORDERS.all()
         if filters.get("role") == "renter":
             queryset = queryset.filter(renter=user)
@@ -43,18 +43,19 @@ class RentalOrderViewSet(DRFResponseMixin, ViewSet):
             queryset = queryset.filter(status__in=filters["status"])
         if filters.get("car"):
             queryset = queryset.filter(car_id=filters["car"])
-        return self.get_drf_response(request, queryset.order_by("-created_at", "id"),
-                                     RentalOrderListSerializer, paginator=CustomPageNumberPagination())
+        return self.get_drf_response(request, queryset.order_by("-created_at", "id"), RentalOrderListSerializer,
+                                     many=True, paginator=CustomPageNumberPagination())
 
     @find_queryset_object_by_query_pk(ORDERS, ORDER)
-    def retrieve(self, request, pk=None, *, requested_object):
-        self.check_object_permissions(request, requested_object)
-        return self.get_drf_response(request, requested_object, RentalOrderDetailSerializer)
+    def retrieve(self, request, *args, **kwargs):
+        order = kwargs["object"]
+        self.check_object_permissions(request, order)
+        return self.get_drf_response(request, order, RentalOrderDetailSerializer)
 
     @throttle(rate="10/m")
     @validate_serializer_data(RentalOrderCreateSerializer)
-    def create(self, request, *args, serializer, **kwargs):
-        order = serializer.save()
+    def create(self, request, *args, **kwargs):
+        order = kwargs["serializer"].save()
         transaction.on_commit(lambda: publish_order_event(order.pk, order.status))
         return self.get_drf_response(request, order, RentalOrderDetailSerializer, status_code=201)
 
@@ -62,25 +63,25 @@ class RentalOrderViewSet(DRFResponseMixin, ViewSet):
         self.check_object_permissions(request, order)
         if not order.transition(target, allowed_from):
             order.refresh_from_db(fields=["status"])
-            return Response({"detail": _('Cannot change the order from "%(old)s" to "%(new)s".') % {
-                "old": order.get_status_display(), "new": Status(target).label}}, status=400)
+            return Response({"details": [_('Cannot change the order from "%(old)s" to "%(new)s".') % {
+                "old": order.get_status_display(), "new": Status(target).label}]}, status=400)
         transaction.on_commit(lambda: publish_order_event(order.pk, target))
         return self.get_drf_response(request, order, RentalOrderDetailSerializer)
 
     @action(detail=True, methods=["post"])
     @throttle(rate="20/m")
     @find_queryset_object_by_query_pk(ORDERS, ORDER)
-    def cancel(self, request, pk=None, *, requested_object):
-        return self._transition(request, requested_object, Status.CANCELLED, (Status.PENDING, Status.CONFIRMED))
+    def cancel(self, request, *args, **kwargs):
+        return self._transition(request, kwargs["object"], Status.CANCELLED, (Status.PENDING, Status.CONFIRMED))
 
     @action(detail=True, methods=["post"])
     @throttle(rate="20/m")
     @find_queryset_object_by_query_pk(ORDERS, ORDER)
-    def start(self, request, pk=None, *, requested_object):
-        return self._transition(request, requested_object, Status.ACTIVE, (Status.CONFIRMED,))
+    def start(self, request, *args, **kwargs):
+        return self._transition(request, kwargs["object"], Status.ACTIVE, (Status.CONFIRMED,))
 
     @action(detail=True, methods=["post"])
     @throttle(rate="20/m")
     @find_queryset_object_by_query_pk(ORDERS, ORDER)
-    def complete(self, request, pk=None, *, requested_object):
-        return self._transition(request, requested_object, Status.COMPLETED, (Status.ACTIVE,))
+    def complete(self, request, *args, **kwargs):
+        return self._transition(request, kwargs["object"], Status.COMPLETED, (Status.ACTIVE,))

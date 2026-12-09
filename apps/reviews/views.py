@@ -35,9 +35,9 @@ class ReviewViewSet(DRFResponseMixin, ViewSet):
             return [IsAuthenticated(), IsReviewAuthorOrAdmin()]
         return [IsAuthenticated()]
 
-    @validate_serializer_data(ReviewFilterSerializer, source="query_params")
-    def list(self, request, *args, serializer, **kwargs):
-        filters = serializer.validated_data
+    @validate_serializer_data(ReviewFilterSerializer)
+    def list(self, request, *args, **kwargs):
+        filters = kwargs["validated_data"]
         params = request.query_params
         cache_key = "reviews:list:{}:{}:{}:{}:{}:{}".format(
             translation.get_language(), filters.get("car"), filters.get("order"), filters.get("rating"),
@@ -52,34 +52,36 @@ class ReviewViewSet(DRFResponseMixin, ViewSet):
             queryset = queryset.filter(order_id=filters["order"])
         if filters.get("rating"):
             queryset = queryset.filter(rating__in=filters["rating"].split(","))
-        response = self.get_drf_response(request, queryset, ReviewListSerializer, paginator=CustomCursorPagination())
+        response = self.get_drf_response(request, queryset, ReviewListSerializer,
+                                         many=True, paginator=CustomCursorPagination())
         cache.set(cache_key, response.data, 300)
         return response
 
     @find_queryset_object_by_query_pk(REVIEWS, REVIEW)
-    def retrieve(self, request, pk=None, *, requested_object):
-        return self.get_drf_response(request, requested_object, ReviewListSerializer)
+    def retrieve(self, request, *args, **kwargs):
+        return self.get_drf_response(request, kwargs["object"], ReviewListSerializer)
 
     @throttle(rate="5/m")
     @validate_serializer_data(ReviewWriteSerializer)
-    def create(self, request, *args, serializer, **kwargs):
-        review = serializer.save()
+    def create(self, request, *args, **kwargs):
+        review = kwargs["serializer"].save()
         after_write(review.pk)
         return self.get_drf_response(request, review, ReviewListSerializer, status_code=201)
 
     @throttle(rate="20/m")
     @find_queryset_object_by_query_pk(REVIEWS, REVIEW)
     @validate_serializer_data(ReviewWriteSerializer)
-    def partial_update(self, request, pk=None, *, requested_object, serializer):
-        self.check_object_permissions(request, requested_object)
-        review = serializer.save()
+    def partial_update(self, request, *args, **kwargs):
+        self.check_object_permissions(request, kwargs["object"])
+        review = kwargs["serializer"].save()
         after_write(review.pk)
         return self.get_drf_response(request, review, ReviewListSerializer)
 
     @throttle(rate="20/m")
     @find_queryset_object_by_query_pk(REVIEWS, REVIEW)
-    def destroy(self, request, pk=None, *, requested_object):
-        self.check_object_permissions(request, requested_object)
-        requested_object.delete()
+    def destroy(self, request, *args, **kwargs):
+        review = kwargs["object"]
+        self.check_object_permissions(request, review)
+        review.delete()
         after_write()
         return Response(status=204)

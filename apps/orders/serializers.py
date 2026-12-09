@@ -9,6 +9,7 @@ from rest_framework import serializers
 from apps.cars.models import AvailabilityBlock, Car
 
 from .models import RentalOrder
+from .services import blocking_orders
 
 HOLD_DURATION = timedelta(minutes=15)
 MAX_DAYS = 90
@@ -68,7 +69,7 @@ class RentalOrderCreateSerializer(serializers.Serializer):
         starts_at, ends_at = data["starts_at"], data["ends_at"]
         blocked = AvailabilityBlock.objects.filter(
             car=car, deleted_at__isnull=True, starts_at__lt=ends_at, ends_at__gt=starts_at)
-        if RentalOrder.occupying(car.pk, starts_at, ends_at).exists() or blocked.exists():
+        if blocking_orders(car.pk, starts_at, ends_at).exists() or blocked.exists():
             raise serializers.ValidationError(_("The car is not available for the selected dates."))
 
         days = math.ceil((ends_at - starts_at) / timedelta(days=1))
@@ -81,12 +82,12 @@ class RentalOrderCreateSerializer(serializers.Serializer):
 
 
 class RentalOrderFilterSerializer(serializers.Serializer):
-    status = serializers.MultipleChoiceField(choices=RentalOrder.Status.choices, required=False)
+    status = serializers.CharField(required=False)
     role = serializers.ChoiceField(choices=("renter", "owner"), required=False)
     car = serializers.UUIDField(required=False)
 
-    def to_internal_value(self, data):
-        data = dict(data)
-        if isinstance(data.get("status"), str):
-            data["status"] = [s for s in data["status"].split(",") if s]
-        return super().to_internal_value(data)
+    def validate_status(self, value):
+        statuses = {s.strip() for s in value.split(",") if s.strip()}
+        if not statuses or not statuses <= set(RentalOrder.Status.values):
+            raise serializers.ValidationError(_("Unknown status."))
+        return statuses
