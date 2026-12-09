@@ -134,7 +134,7 @@ def find_queryset_object_by_query_pk(
                 return DRFResponse(
                     data={
                         "details": [
-                            gettext("%(entity)s ID is required.") % {"entity": entity_name}
+                            gettext("%(entity)s ID is required.") % {"entity": gettext(entity_name)}
                         ]
                     },
                     status=HTTP_400_BAD_REQUEST,
@@ -145,7 +145,7 @@ def find_queryset_object_by_query_pk(
                 return DRFResponse(
                     data={
                         "details": [
-                            gettext("%(entity)s ID must be a valid UUID.") % {"entity": entity_name}
+                            gettext("%(entity)s ID must be a valid UUID.") % {"entity": gettext(entity_name)}
                         ]
                     },
                     status=HTTP_400_BAD_REQUEST,
@@ -158,7 +158,7 @@ def find_queryset_object_by_query_pk(
                     data={
                         "details": [
                             gettext("%(entity)s with ID %(pk)s hasn't been found.") % {
-                                "entity": entity_name,
+                                "entity": gettext(entity_name),
                                 "pk": object_id,
                             }
                         ]
@@ -170,7 +170,7 @@ def find_queryset_object_by_query_pk(
                     data={
                         "details": [
                             gettext("Multiple %(entity)s objects returned for ID %(pk)s.") % {
-                                "entity": entity_name,
+                                "entity": gettext(entity_name),
                                 "pk": object_id,
                             }
                         ]
