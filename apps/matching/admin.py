@@ -2,11 +2,13 @@ from django.contrib import admin
 
 from apps.abstracts.admin import TimestampedModelAdmin
 
+from .forms import MatchingPreferenceAdminForm
 from .models import MatchingPreference
 
 
 @admin.register(MatchingPreference)
 class MatchingPreferenceAdmin(TimestampedModelAdmin):
+    form = MatchingPreferenceAdminForm
     list_display = (
         "name",
         "user",
