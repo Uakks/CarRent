@@ -8,19 +8,24 @@ from django.core.validators import (
     FileExtensionValidator,
     MinValueValidator,
 )
-from django.db import models
 from django.db.models import (
     CharField,
     CheckConstraint,
+    DateTimeField,
     DecimalField,
+    F,
+    FileField,
     ForeignKey,
     Index,
     PositiveIntegerField,
     PositiveSmallIntegerField,
     Q,
+    SlugField,
     TextChoices,
     TextField,
+    UniqueConstraint,
     UUIDField,
+    CASCADE,
     PROTECT,
 )
 from django.utils.translation import gettext_lazy as _
@@ -30,43 +35,96 @@ from apps.abstracts.models import TimestampedModel, UUIDModel
 
 
 class Brand(UUIDModel):
-    name = models.CharField(max_length=100, unique=True)
+    """
+    Brand database (table) model (Toyota, Hyundai, ...).
+    """
+
+    NAME_MAX_LEN = 100
+
+    name = CharField(
+        max_length=NAME_MAX_LEN,
+    )
 
     class Meta:
-        ordering = ("name",)
+        """Customization of the model's meta data."""
 
-    def __str__(self):
+        ordering = ("name",)
+        constraints = [
+            UniqueConstraint(
+                fields=("name",),
+                condition=Q(deleted_at__isnull=True),
+                name="cars_unique_brand_name",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Returns the string representation of the object."""
         return self.name
 
 
 class CarModel(UUIDModel):
-    brand = models.ForeignKey(Brand, on_delete=models.PROTECT, related_name="car_models")
-    name = models.CharField(max_length=100)
+    """
+    Car model database (table) model (Camry, Tucson, ...).
+    """
+
+    NAME_MAX_LEN = 100
+
+    brand = ForeignKey(
+        to=Brand,
+        on_delete=PROTECT,
+        related_name="car_models",
+    )
+    name = CharField(
+        max_length=NAME_MAX_LEN,
+    )
 
     class Meta:
+        """Customization of the model's meta data."""
+
         ordering = ("brand__name", "name")
         constraints = [
-            models.UniqueConstraint(
+            UniqueConstraint(
                 fields=("brand", "name"),
+                condition=Q(deleted_at__isnull=True),
                 name="cars_unique_model_name_per_brand",
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
+        """Returns the string representation of the object."""
         return f"{self.brand} {self.name}"
 
 
 class City(UUIDModel):
-    slug = models.SlugField(max_length=100, unique=True)
-    name_en = models.CharField(max_length=100)
-    name_ru = models.CharField(max_length=100)
-    name_kk = models.CharField(max_length=100)
+    """
+    City database (table) model with localized names.
+    """
+
+    SLUG_MAX_LEN = 100
+    NAME_MAX_LEN = 100
+
+    slug = SlugField(
+        max_length=SLUG_MAX_LEN,
+        unique=True,
+    )
+    name_en = CharField(
+        max_length=NAME_MAX_LEN,
+    )
+    name_ru = CharField(
+        max_length=NAME_MAX_LEN,
+    )
+    name_kk = CharField(
+        max_length=NAME_MAX_LEN,
+    )
 
     class Meta:
+        """Customization of the model's meta data."""
+
         ordering = ("name_en",)
         verbose_name_plural = "cities"
 
-    def __str__(self):
+    def __str__(self) -> str:
+        """Returns the string representation of the object."""
         return self.name_en
 
 
@@ -210,50 +268,91 @@ class Car(TimestampedModel):
 
 
 class CarPhoto(UUIDModel):
-    car = models.ForeignKey(Car, on_delete=models.CASCADE, related_name="photos")
-    image = models.FileField(
-        upload_to="cars/photos/",
-        max_length=255,
+    """
+    Car photo database (table) model. Photos are ordered by position.
+    """
+
+    IMAGE_MAX_LEN = 255
+    IMAGE_UPLOAD_TO = "cars/photos/"
+    ALLOWED_EXTENSIONS = (
+        "avif",
+        "gif",
+        "jpeg",
+        "jpg",
+        "png",
+        "webp",
+    )
+
+    car = ForeignKey(
+        to=Car,
+        on_delete=CASCADE,
+        related_name="photos",
+    )
+    image = FileField(
+        upload_to=IMAGE_UPLOAD_TO,
+        max_length=IMAGE_MAX_LEN,
         validators=[
             FileExtensionValidator(
-                allowed_extensions=("avif", "gif", "jpeg", "jpg", "png", "webp"),
+                allowed_extensions=ALLOWED_EXTENSIONS,
             ),
         ],
     )
-    position = models.PositiveSmallIntegerField()
+    position = PositiveSmallIntegerField()
 
     class Meta:
+        """Customization of the model's meta data."""
+
         ordering = ("position",)
         constraints = [
-            models.UniqueConstraint(
+            UniqueConstraint(
                 fields=("car", "position"),
+                condition=Q(deleted_at__isnull=True),
                 name="cars_unique_photo_position_per_car",
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
+        """Returns the string representation of the object."""
         return f"{self.car} photo {self.position}"
 
 
 class AvailabilityBlock(UUIDModel):
-    car = models.ForeignKey(
-        Car,
-        on_delete=models.CASCADE,
+    """
+    Availability block database (table) model.
+    A period when the owner doesn't rent the car (repair, personal use, ...).
+    """
+
+    REASON_MAX_LEN = 30
+
+    car = ForeignKey(
+        to=Car,
+        on_delete=CASCADE,
         related_name="availability_blocks",
     )
-    starts_at = models.DateTimeField()
-    ends_at = models.DateTimeField()
-    reason = models.CharField(max_length=30)
+    starts_at = DateTimeField()
+    ends_at = DateTimeField()
+    reason = CharField(
+        max_length=REASON_MAX_LEN,
+    )
 
     class Meta:
+        """Customization of the model's meta data."""
+
         ordering = ("starts_at",)
         constraints = [
-            models.CheckConstraint(
-                condition=models.Q(ends_at__gt=models.F("starts_at")),
+            CheckConstraint(
+                condition=Q(ends_at__gt=F("starts_at")),
                 name="cars_availability_end_after_start",
                 violation_error_message="The end time must be after the start time.",
             ),
         ]
+        indexes = [
+            Index(
+                fields=("car", "starts_at", "ends_at"),
+                name="cars_block_car_period_idx",
+            ),
+        ]
 
-    def __str__(self):
-        return f"{self.car} — {self.reason}"
+    def __str__(self) -> str:
+        """Returns the string representation of the object."""
+        return f"{self.car} - {self.reason}"
