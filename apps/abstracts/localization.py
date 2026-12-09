@@ -53,7 +53,7 @@ class PreferredLanguageMiddleware:
 def localized_value(obj, field, language=None):
     selected = language_code(language or translation.get_language())
     for code in dict.fromkeys((selected, settings.LANGUAGE_CODE, getattr(obj, 'original_language', None))):
-        if code and (value := getattr(obj, f'{field}-{code}', None)):
+        if code and (value := getattr(obj, f'{field}_{code}', None)):
             return value
     return None
     
