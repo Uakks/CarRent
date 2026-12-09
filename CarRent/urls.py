@@ -28,7 +28,7 @@ urlpatterns = [
     # path('api/categories/', include('apps.categories.urls')),
     path('api/cars/', include('apps.cars.urls')),
     # path('api/orders/', include('apps.orders.urls')),
-    # path('api/favourites/', include('apps.favourites.urls')),
+    path('api/favourites/', include('apps.favourites.urls')),
     # path('api/matching/', include('apps.matching.urls')),
     # path('api/reviews/', include('apps.reviews.urls')),
 ]
