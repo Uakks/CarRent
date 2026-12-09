@@ -6,3 +6,6 @@ python-decouple==3.8
 sqlparse==0.6.0
 redis==8.2.0
 celery[redis]==5.7.0
+djangorestframework-simplejwt
+django-redis
+django-ratelimit
