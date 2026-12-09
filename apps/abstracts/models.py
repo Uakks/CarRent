@@ -2,12 +2,13 @@ import uuid
 
 from django.db import models, router
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 
 class Language(models.TextChoices):
-    ENGLISH = "en", "English"
-    RUSSIAN = "ru", "Russian"
-    KAZAKH = "kk", "Kazakh"
+    ENGLISH = "en", _("English")
+    RUSSIAN = "ru", _("Russian")
+    KAZAKH = "kk", _("Kazakh")
 
 
 class TimestampedModel(models.Model):

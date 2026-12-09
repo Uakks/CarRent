@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.0/ref/settings/
 
 from pathlib import Path
 from CarRent.conf import *
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -62,6 +63,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'apps.abstracts.localization.PreferredLanguageMiddleware',
 ]
 TEMPLATES = [
     {
@@ -104,7 +106,54 @@ DATABASES = {
 
 # Internationalization
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'en'
+LANGUAGES = [
+    ("en", "English"),
+    ("ru", "Русский"),
+    ("kk", "Қазақша"),
+]
+LOCALE_PATHS = [BASE_DIR / 'locale']
 TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
+TRANSLATION_API_KEY = config('CRM_TRANSLATION_API_KEY', default='')
+
+REDIS_CACHE_URL = config('CRM_REDIS_CACHE_URL', default='redis://127.0.0.1:6379/1')
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": os.getenv("REDIS_URL"),
+        "KEY_PREFIX": 'carrent',
+        "OPTIONS": {
+            'socket_connect_timeout': 2, 'socket_timeout': 2,
+        },
+    },
+}
+RATE_LIMIT_REDIS_URL = REDIS_CACHE_URL
+
+CELERY_BROKER_URL = config('CRM_CELERY_BROKER_URL', default='redis://127.0.0.1:6379/0')
+CELERY_BROKER_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TIMEZONE = TIME_ZONE
+
+CELERY_BEAT_SCHEDULE = {
+    'expire-rental-holds': {'task': 'orders.expire_holds', 'schedule':60},
+    'process-pending-refunds': {'task': 'payments.process_pending_refunds', 'schedule': 300},
+    'refresh-car-summaries': {'task': 'apps.cars.tasks.refresh_car_summaries', 'schedule': 600},
+    'refresh-category-statistics': {'task': 'apps.categories.tasks.refresh_all_category_statistics', 'schedule': 600},
+    'refresh-favourite-availability': {'task': 'apps.favourites.tasks.refresh_favourite_availability', 'schedule': 300},
+    'refresh-saved-matches': {'task': 'apps.matching.tasks.refresh_saved_matches', 'schedule': 600},
+    'translate-pending-reviews': {'task': 'apps.reviews.tasks.translate_pending_reviews', 'schedule': 3600},
+    'clear-expired-sessions': {'task': 'apps.users.tasks.clear_expired_sessions', 'schedule': 86400},
+}
+
+
+EMAIL_BACKEND = config('CRM_EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+DEFAULT_FROM_EMAIL = config('CRM_FROM_EMAIL', default='CarRent<noreply@mail.ru>')
+
+EMAIL_HOST = config("CRM_EMAIL_HOST", default="localhost")
+EMAIL_PORT = config("CRM_EMAIL_PORT", default=587, cast=int)
+EMAIL_HOST_USER = config("CRM_EMAIL_USER", default="")
+EMAIL_HOST_PASSWORD = config("CRM_EMAIL_PASSWORD", default="")
+EMAIL_USE_TLS = config("CRM_EMAIL_USE_TLS", default=True, cast=bool)
+EMAIL_TIMEOUT = 15

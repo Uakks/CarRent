@@ -1,0 +1,320 @@
+# CarRent Kazakh translations.
+msgid ""
+msgstr ""
+"Project-Id-Version: CarRent\n"
+"Language: kk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: apps/abstracts/models.py:9
+msgid "English"
+msgstr "Ағылшын тілі"
+
+#: apps/abstracts/models.py:10
+msgid "Russian"
+msgstr "Орыс тілі"
+
+#: apps/abstracts/models.py:11
+msgid "Kazakh"
+msgstr "Қазақ тілі"
+
+#: apps/abstracts/rate_limits.py:22
+msgid "Rate limiting is temporarily unavailable."
+msgstr "Сұрау жиілігін шектеу уақытша қолжетімсіз."
+
+#: apps/cars/serializers.py:14 apps/orders/models.py:15
+msgid "Active"
+msgstr "Белсенді"
+
+#: apps/cars/serializers.py:14
+msgid "Inactive"
+msgstr "Белсенді емес"
+
+#: apps/cars/serializers.py:15
+msgid "Automatic"
+msgstr "Автоматты"
+
+#: apps/cars/serializers.py:15
+msgid "Manual"
+msgstr "Механикалық"
+
+#: apps/cars/serializers.py:15 apps/cars/serializers.py:22
+msgid "Unknown"
+msgstr "Белгісіз"
+
+#: apps/cars/serializers.py:17
+msgid "Diesel"
+msgstr "Дизель"
+
+#: apps/cars/serializers.py:18
+msgid "Electric"
+msgstr "Электрлі"
+
+#: apps/cars/serializers.py:19
+msgid "Gasoline"
+msgstr "Бензин"
+
+#: apps/cars/serializers.py:20
+msgid "Hybrid"
+msgstr "Гибрид"
+
+#: apps/cars/serializers.py:21
+msgid "Petrol"
+msgstr "Бензин"
+
+#: apps/cars/serializers.py:127 apps/cars/serializers.py:158
+#: apps/orders/services.py:49
+msgid "The end time must be after the start time."
+msgstr "Аяқталу уақыты басталу уақытынан кейін болуы керек."
+
+#: apps/cars/serializers.py:136
+msgid "The car cannot be changed."
+msgstr "Көлікті өзгерту мүмкін емес."
+
+#: apps/cars/views.py:111
+#| msgid "This period overlaps a rental order."
+msgid "This car has an open rental order."
+msgstr "Бұл көлікке аяқталмаған жалға алу тапсырысы бар."
+
+#: apps/cars/views.py:152
+msgid "Car summary refresh queued."
+msgstr "Көлік туралы жиынтықты жаңарту кезекке қойылды."
+
+#: apps/cars/views.py:167
+msgid "You can only manage records for your own cars."
+msgstr "Тек өз көліктеріңізге қатысты жазбаларды басқара аласыз."
+
+#: apps/cars/views.py:211
+msgid "This position is already in use."
+msgstr "Бұл орын бос емес."
+
+#: apps/cars/views.py:233
+msgid "This period overlaps a rental order."
+msgstr "Бұл кезең жалға алу тапсырысымен қабаттасады."
+
+#: apps/cars/views.py:238
+msgid "This period overlaps an availability block."
+msgstr "Бұл кезең қолжетімсіздік кезеңімен қабаттасады."
+
+#: apps/categories/views.py:43
+msgid "Category statistics refresh queued."
+msgstr "Санат статистикасын жаңарту кезекке қойылды."
+
+#: apps/favourites/serializers.py:12
+msgid "This car is already a favourite."
+msgstr "Бұл көлік таңдаулыларға қосылған."
+
+#: apps/matching/serializers.py:39
+msgid "Enter a maximum at least as high as the minimum."
+msgstr "Ең жоғары баға ең төменгі бағадан кем болмауы керек."
+
+#: apps/matching/views.py:41
+msgid "A matching preference with this name already exists."
+msgstr "Мұндай атауы бар іздеу параметрі бұрыннан бар."
+
+#: apps/orders/models.py:13 apps/payments/models.py:14
+#: apps/payments/models.py:87
+msgid "Pending"
+msgstr "Күтуде"
+
+#: apps/orders/models.py:14
+msgid "Confirmed"
+msgstr "Расталды"
+
+#: apps/orders/models.py:16
+msgid "Completed"
+msgstr "Аяқталды"
+
+#: apps/orders/models.py:17 apps/payments/models.py:17
+#: apps/payments/models.py:90
+msgid "Cancelled"
+msgstr "Бас тартылды"
+
+#: apps/orders/models.py:18
+msgid "Expired"
+msgstr "Мерзімі өтті"
+
+#: apps/orders/services.py:47
+msgid "Choose a start time in the future."
+msgstr "Болашақ басталу уақытын таңдаңыз."
+
+#: apps/orders/services.py:51
+msgid "This car is not available for booking."
+msgstr "Бұл көлікті брондау мүмкін емес."
+
+#: apps/orders/services.py:60
+msgid "This car is already booked or blocked during that period."
+msgstr "Бұл көлік осы кезеңге брондалған немесе қолжетімсіз."
+
+#: apps/orders/services.py:66
+msgid "The rental total is outside the supported range."
+msgstr "Жалға алудың жалпы сомасы рұқсат етілген ауқымнан тыс."
+
+#: apps/orders/views.py:52
+msgid "Create a new order to book a different car."
+msgstr "Басқа көлікті брондау үшін жаңа тапсырыс жасаңыз."
+
+#: apps/orders/views.py:54
+msgid "Only orders with an active hold can be changed."
+msgstr "Тек уақытша броні әлі жарамды тапсырысты өзгертуге болады."
+
+#: apps/orders/views.py:58
+msgid "Cancel the pending payment before changing dates."
+msgstr "Күндерді өзгертпес бұрын күтілудегі төлемнен бас тартыңыз."
+
+#: apps/orders/views.py:75
+msgid "Only unpaid inactive orders can be archived."
+msgstr "Тек төленбеген әрі белсенді емес тапсырыстарды архивтеуге болады."
+
+#: apps/orders/views.py:91
+msgid "Only pending or confirmed orders can be cancelled."
+msgstr "Тек күтілудегі немесе расталған тапсырыстардан бас тартуға болады."
+
+#: apps/orders/views.py:93
+msgid "This rental has already started."
+msgstr "Бұл жалға алу басталып кетті."
+
+#: apps/orders/views.py:105
+msgid "Only confirmed or active orders can be completed."
+msgstr "Тек расталған немесе белсенді тапсырыстарды аяқтауға болады."
+
+#: apps/orders/views.py:107
+msgid "The rental must end before it can be completed."
+msgstr "Тапсырысты жалға алу мерзімі біткеннен кейін аяқтауға болады."
+
+#: apps/orders/views.py:121
+msgid "Only elapsed pending holds can be expired."
+msgstr "Тек күту мерзімі өткен уақытша броньдарды жабуға болады."
+
+#: apps/payments/models.py:15
+msgid "Paid"
+msgstr "Төленді"
+
+#: apps/payments/models.py:16 apps/payments/models.py:89
+msgid "Failed"
+msgstr "Сәтсіз аяқталды"
+
+#: apps/payments/models.py:88
+msgid "Succeeded"
+msgstr "Орындалды"
+
+#: apps/payments/services.py:29
+msgid "Refunds require a paid manual payment."
+msgstr "Қаражатты қолмен жасалған төлем орындалғаннан кейін ғана қайтаруға болады."
+
+#: apps/payments/services.py:31
+msgid "This amount exceeds the remaining refundable balance."
+msgstr "Сома қайтаруға болатын қалдықтан асып тұр."
+
+#: apps/payments/views.py:40
+msgid "The order needs an active hold before payment."
+msgstr "Тапсырысты төлеу үшін жарамды уақытша бронь қажет."
+
+#: apps/payments/views.py:44
+msgid "This order already has a pending or paid payment."
+msgstr "Бұл тапсырыс бойынша күтілудегі немесе орындалған төлем бар."
+
+#: apps/payments/views.py:54
+msgid "A payment cannot be moved to another order."
+msgstr "Төлемді басқа тапсырысқа ауыстыру мүмкін емес."
+
+#: apps/payments/views.py:56
+msgid "Only pending payments for an active hold can be changed."
+msgstr "Тек жарамды уақытша бронь бойынша күтілудегі төлемді өзгертуге болады."
+
+#: apps/payments/views.py:66
+msgid "A paid payment must stay in the transaction history."
+msgstr "Орындалған төлем операциялар тарихында қалуы керек."
+
+#: apps/payments/views.py:77
+msgid "Payment has already been completed."
+msgstr "Төлем орындалып қойған."
+
+#: apps/payments/views.py:81
+msgid "This endpoint supports simulated manual payments."
+msgstr "Бұл әдіс қолмен төлеуді модельдеуді қолдайды."
+
+#: apps/payments/views.py:84
+msgid "Only a pending payment for an active hold can be completed."
+msgstr "Тек жарамды уақытша бронь бойынша күтілудегі төлемді орындауға болады."
+
+#: apps/payments/views.py:91
+msgid "Payment completed successfully."
+msgstr "Төлем сәтті орындалды."
+
+#: apps/payments/views.py:98
+msgid "The amount must match the order total."
+msgstr "Сома тапсырыстың жалпы құнына сәйкес келуі керек."
+
+#: apps/payments/views.py:100
+msgid "The currency must match the order currency."
+msgstr "Валюта тапсырыс валютасына сәйкес келуі керек."
+
+#: apps/payments/views.py:108
+msgid "Only staff can set payment provider details."
+msgstr "Төлем провайдерінің деректерін тек қызметкерлер енгізе алады."
+
+#: apps/payments/views.py:135
+msgid "A refund cannot be moved to another payment."
+msgstr "Қайтарымды басқа төлемге ауыстыру мүмкін емес."
+
+#: apps/payments/views.py:160
+msgid "Only pending refunds can be changed or processed."
+msgstr "Тек күтілудегі қайтарымдарды өзгертуге немесе өңдеуге болады."
+
+#: apps/reviews/serializers.py:11
+msgid "This order already has a review."
+msgstr "Бұл тапсырысқа пікір қалдырылған."
+
+#: apps/reviews/serializers.py:49
+msgid "Choose one of your completed rental orders."
+msgstr "Аяқталған жалға алу тапсырыстарыңыздың бірін таңдаңыз."
+
+#: apps/reviews/serializers.py:51
+msgid "The order on a review cannot be changed."
+msgstr "Пікірге қатысты тапсырысты өзгерту мүмкін емес."
+
+#: apps/reviews/serializers.py:64
+msgid "Use only supported languages other than the original language."
+msgstr "Бастапқы тілден басқа қолдау көрсетілетін тілдерді таңдаңыз."
+
+#: apps/reviews/serializers.py:67
+#| msgid "Provide the original comment in the new language."
+msgid "Add the original comment first."
+msgstr "Алдымен бастапқы пікірді енгізіңіз."
+
+#: apps/reviews/serializers.py:75
+msgid "Provide the original comment in the new language."
+msgstr "Бастапқы пікірді жаңа тілде енгізіңіз."
+
+#: apps/reviews/views.py:67
+msgid "Add a comment to translate."
+msgstr "Аудару үшін пікір қосыңыз."
+
+#: apps/reviews/views.py:70
+msgid ""
+"Automatic translation is unavailable. You can submit translations directly."
+msgstr "Автоматты аударма қолжетімсіз. Аудармаларды қолмен енгізе аласыз."
+
+#: apps/users/serializers.py:27
+msgid "This field is required."
+msgstr "Бұл жол міндетті."
+
+#: apps/users/serializers.py:34
+msgid "Enter your current password."
+msgstr "Ағымдағы құпиясөзіңізді енгізіңіз."
+
+#: apps/users/serializers.py:36
+msgid "Superusers must update their own credentials."
+msgstr "Суперпайдаланушылар тіркелгі деректерін өздері өзгертуі керек."
+
+#: apps/users/tasks.py:18
+msgid "Welcome to CarRent"
+msgstr "CarRent-ке қош келдіңіз"
+
+#: apps/users/tasks.py:19
+msgid ""
+"Your CarRent account is ready. You can now browse cars and create a rental."
+msgstr "CarRent тіркелгіңіз дайын. Енді көліктерді қарап, жалға алу тапсырысын жасай аласыз."

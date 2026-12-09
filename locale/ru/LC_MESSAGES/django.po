@@ -1,0 +1,320 @@
+# CarRent Russian translations.
+msgid ""
+msgstr ""
+"Project-Id-Version: CarRent\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: apps/abstracts/models.py:9
+msgid "English"
+msgstr "Английский"
+
+#: apps/abstracts/models.py:10
+msgid "Russian"
+msgstr "Русский"
+
+#: apps/abstracts/models.py:11
+msgid "Kazakh"
+msgstr "Казахский"
+
+#: apps/abstracts/rate_limits.py:22
+msgid "Rate limiting is temporarily unavailable."
+msgstr "Ограничение частоты запросов временно недоступно."
+
+#: apps/cars/serializers.py:14 apps/orders/models.py:15
+msgid "Active"
+msgstr "Активный"
+
+#: apps/cars/serializers.py:14
+msgid "Inactive"
+msgstr "Неактивный"
+
+#: apps/cars/serializers.py:15
+msgid "Automatic"
+msgstr "Автоматическая"
+
+#: apps/cars/serializers.py:15
+msgid "Manual"
+msgstr "Механическая"
+
+#: apps/cars/serializers.py:15 apps/cars/serializers.py:22
+msgid "Unknown"
+msgstr "Неизвестно"
+
+#: apps/cars/serializers.py:17
+msgid "Diesel"
+msgstr "Дизель"
+
+#: apps/cars/serializers.py:18
+msgid "Electric"
+msgstr "Электрический"
+
+#: apps/cars/serializers.py:19
+msgid "Gasoline"
+msgstr "Бензин"
+
+#: apps/cars/serializers.py:20
+msgid "Hybrid"
+msgstr "Гибрид"
+
+#: apps/cars/serializers.py:21
+msgid "Petrol"
+msgstr "Бензин"
+
+#: apps/cars/serializers.py:127 apps/cars/serializers.py:158
+#: apps/orders/services.py:49
+msgid "The end time must be after the start time."
+msgstr "Время окончания должно быть позже времени начала."
+
+#: apps/cars/serializers.py:136
+msgid "The car cannot be changed."
+msgstr "Автомобиль нельзя изменить."
+
+#: apps/cars/views.py:111
+#| msgid "This period overlaps a rental order."
+msgid "This car has an open rental order."
+msgstr "У этого автомобиля есть незавершённый заказ аренды."
+
+#: apps/cars/views.py:152
+msgid "Car summary refresh queued."
+msgstr "Обновление сводки по автомобилю поставлено в очередь."
+
+#: apps/cars/views.py:167
+msgid "You can only manage records for your own cars."
+msgstr "Вы можете управлять записями только для своих автомобилей."
+
+#: apps/cars/views.py:211
+msgid "This position is already in use."
+msgstr "Эта позиция уже занята."
+
+#: apps/cars/views.py:233
+msgid "This period overlaps a rental order."
+msgstr "Этот период пересекается с заказом аренды."
+
+#: apps/cars/views.py:238
+msgid "This period overlaps an availability block."
+msgstr "Этот период пересекается с периодом недоступности."
+
+#: apps/categories/views.py:43
+msgid "Category statistics refresh queued."
+msgstr "Обновление статистики категории поставлено в очередь."
+
+#: apps/favourites/serializers.py:12
+msgid "This car is already a favourite."
+msgstr "Этот автомобиль уже в избранном."
+
+#: apps/matching/serializers.py:39
+msgid "Enter a maximum at least as high as the minimum."
+msgstr "Максимальная цена должна быть не ниже минимальной."
+
+#: apps/matching/views.py:41
+msgid "A matching preference with this name already exists."
+msgstr "Настройка поиска с таким названием уже существует."
+
+#: apps/orders/models.py:13 apps/payments/models.py:14
+#: apps/payments/models.py:87
+msgid "Pending"
+msgstr "В ожидании"
+
+#: apps/orders/models.py:14
+msgid "Confirmed"
+msgstr "Подтверждён"
+
+#: apps/orders/models.py:16
+msgid "Completed"
+msgstr "Завершён"
+
+#: apps/orders/models.py:17 apps/payments/models.py:17
+#: apps/payments/models.py:90
+msgid "Cancelled"
+msgstr "Отменён"
+
+#: apps/orders/models.py:18
+msgid "Expired"
+msgstr "Срок истёк"
+
+#: apps/orders/services.py:47
+msgid "Choose a start time in the future."
+msgstr "Выберите время начала в будущем."
+
+#: apps/orders/services.py:51
+msgid "This car is not available for booking."
+msgstr "Этот автомобиль недоступен для бронирования."
+
+#: apps/orders/services.py:60
+msgid "This car is already booked or blocked during that period."
+msgstr "Автомобиль уже забронирован или недоступен на этот период."
+
+#: apps/orders/services.py:66
+msgid "The rental total is outside the supported range."
+msgstr "Итоговая стоимость аренды выходит за допустимые пределы."
+
+#: apps/orders/views.py:52
+msgid "Create a new order to book a different car."
+msgstr "Чтобы забронировать другой автомобиль, создайте новый заказ."
+
+#: apps/orders/views.py:54
+msgid "Only orders with an active hold can be changed."
+msgstr "Можно изменить только заказ с действующей бронью."
+
+#: apps/orders/views.py:58
+msgid "Cancel the pending payment before changing dates."
+msgstr "Отмените ожидающий платёж перед изменением дат."
+
+#: apps/orders/views.py:75
+msgid "Only unpaid inactive orders can be archived."
+msgstr "Архивировать можно только неоплаченные неактивные заказы."
+
+#: apps/orders/views.py:91
+msgid "Only pending or confirmed orders can be cancelled."
+msgstr "Отменить можно только ожидающие или подтверждённые заказы."
+
+#: apps/orders/views.py:93
+msgid "This rental has already started."
+msgstr "Эта аренда уже началась."
+
+#: apps/orders/views.py:105
+msgid "Only confirmed or active orders can be completed."
+msgstr "Завершить можно только подтверждённые или активные заказы."
+
+#: apps/orders/views.py:107
+msgid "The rental must end before it can be completed."
+msgstr "Завершить заказ можно после окончания срока аренды."
+
+#: apps/orders/views.py:121
+msgid "Only elapsed pending holds can be expired."
+msgstr "Можно закрыть только брони, срок ожидания которых истёк."
+
+#: apps/payments/models.py:15
+msgid "Paid"
+msgstr "Оплачен"
+
+#: apps/payments/models.py:16 apps/payments/models.py:89
+msgid "Failed"
+msgstr "Не удалось"
+
+#: apps/payments/models.py:88
+msgid "Succeeded"
+msgstr "Выполнен"
+
+#: apps/payments/services.py:29
+msgid "Refunds require a paid manual payment."
+msgstr "Возврат доступен только для проведённого ручного платежа."
+
+#: apps/payments/services.py:31
+msgid "This amount exceeds the remaining refundable balance."
+msgstr "Сумма превышает остаток, доступный для возврата."
+
+#: apps/payments/views.py:40
+msgid "The order needs an active hold before payment."
+msgstr "Перед оплатой заказа нужна действующая бронь."
+
+#: apps/payments/views.py:44
+msgid "This order already has a pending or paid payment."
+msgstr "Для этого заказа уже есть ожидающий или проведённый платёж."
+
+#: apps/payments/views.py:54
+msgid "A payment cannot be moved to another order."
+msgstr "Платёж нельзя перенести на другой заказ."
+
+#: apps/payments/views.py:56
+msgid "Only pending payments for an active hold can be changed."
+msgstr "Можно изменить только ожидающий платёж по действующей брони."
+
+#: apps/payments/views.py:66
+msgid "A paid payment must stay in the transaction history."
+msgstr "Проведённый платёж должен остаться в истории операций."
+
+#: apps/payments/views.py:77
+msgid "Payment has already been completed."
+msgstr "Платёж уже проведён."
+
+#: apps/payments/views.py:81
+msgid "This endpoint supports simulated manual payments."
+msgstr "Этот метод поддерживает имитацию ручной оплаты."
+
+#: apps/payments/views.py:84
+msgid "Only a pending payment for an active hold can be completed."
+msgstr "Провести можно только ожидающий платёж по действующей брони."
+
+#: apps/payments/views.py:91
+msgid "Payment completed successfully."
+msgstr "Платёж успешно проведён."
+
+#: apps/payments/views.py:98
+msgid "The amount must match the order total."
+msgstr "Сумма должна совпадать с итоговой стоимостью заказа."
+
+#: apps/payments/views.py:100
+msgid "The currency must match the order currency."
+msgstr "Валюта должна совпадать с валютой заказа."
+
+#: apps/payments/views.py:108
+msgid "Only staff can set payment provider details."
+msgstr "Данные платёжного провайдера могут задавать только сотрудники."
+
+#: apps/payments/views.py:135
+msgid "A refund cannot be moved to another payment."
+msgstr "Возврат нельзя перенести на другой платёж."
+
+#: apps/payments/views.py:160
+msgid "Only pending refunds can be changed or processed."
+msgstr "Можно изменить или обработать только ожидающие возвраты."
+
+#: apps/reviews/serializers.py:11
+msgid "This order already has a review."
+msgstr "Для этого заказа уже оставлен отзыв."
+
+#: apps/reviews/serializers.py:49
+msgid "Choose one of your completed rental orders."
+msgstr "Выберите один из своих завершённых заказов аренды."
+
+#: apps/reviews/serializers.py:51
+msgid "The order on a review cannot be changed."
+msgstr "Заказ, к которому относится отзыв, нельзя изменить."
+
+#: apps/reviews/serializers.py:64
+msgid "Use only supported languages other than the original language."
+msgstr "Выберите поддерживаемые языки, отличные от исходного."
+
+#: apps/reviews/serializers.py:67
+#| msgid "Provide the original comment in the new language."
+msgid "Add the original comment first."
+msgstr "Сначала добавьте исходный комментарий."
+
+#: apps/reviews/serializers.py:75
+msgid "Provide the original comment in the new language."
+msgstr "Введите исходный комментарий на новом языке."
+
+#: apps/reviews/views.py:67
+msgid "Add a comment to translate."
+msgstr "Добавьте комментарий для перевода."
+
+#: apps/reviews/views.py:70
+msgid ""
+"Automatic translation is unavailable. You can submit translations directly."
+msgstr "Автоматический перевод недоступен. Вы можете ввести переводы вручную."
+
+#: apps/users/serializers.py:27
+msgid "This field is required."
+msgstr "Это поле обязательно."
+
+#: apps/users/serializers.py:34
+msgid "Enter your current password."
+msgstr "Введите текущий пароль."
+
+#: apps/users/serializers.py:36
+msgid "Superusers must update their own credentials."
+msgstr "Суперпользователи должны менять свои учётные данные самостоятельно."
+
+#: apps/users/tasks.py:18
+msgid "Welcome to CarRent"
+msgstr "Добро пожаловать в CarRent"
+
+#: apps/users/tasks.py:19
+msgid ""
+"Your CarRent account is ready. You can now browse cars and create a rental."
+msgstr "Ваша учётная запись CarRent готова. Теперь вы можете искать автомобили и оформлять аренду."
