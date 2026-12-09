@@ -4,6 +4,17 @@ Backend service for a car rental platform built with **Django** and **Django RES
 
 ---
 
+## Core Course Requirements
+
+This project strictly enforces the following instructor requirements:
+
+1. **Pure ViewSets Only (No `APIView`):** All project endpoints are built exclusively with DRF `ViewSet` classes (`ViewSet` + `DRFResponseMixin` + `@action`) registered via routers — no `APIView` classes are used for project endpoints.
+2. **Owner Permissions:** Object-level `Owner` permission classes (`IsUserOwner`, `IsPaymentOwner`, `IsRefundOwner`, `IsReviewOwner`, etc.) ensure users can only view/modify/delete resources they own, enforced via `self.check_object_permissions(request, obj)`.
+3. **RESTful Versioned Endpoints:** Every resource exposes clean, versioned REST endpoints (`/api/<app>/v1/...`) for CRUD operations and custom `@action` routes.
+4. **Languages (English Default):** Multilingual support for `en`, `ru`, and `kk` with **English (`LANGUAGE_CODE = "en"`)** as the default language across the API, user profiles, and admin panel.
+
+---
+
 ## Tech Stack
 
 - **Python 3.12+**
@@ -53,16 +64,17 @@ Settings are structured in layers:
 - Located in `apps/<app>/management/commands/` (`class Command(BaseCommand)`): CLI arguments via `add_arguments()`, output via `self.stdout.write()` + `self.style`, errors via `CommandError`, and `--verbosity` support.
 - Bulk data generation avoids queries inside loops: preload existing unique keys into a `set`, hash passwords once with `make_password()`, and insert via `bulk_create(batch_size=500)`.
 
-### 5. REST API, Mixins, Decorators, JWT & Permissions (Lectures 9–10)
+### 5. REST API, Pure ViewSets, Mixins, Decorators, JWT & Owner Permissions (Lectures 9–10)
+- **Pure ViewSets only (no `APIView`):** All project endpoints are implemented strictly as DRF `ViewSet` classes (`ViewSet` + `DRFResponseMixin`) with custom routes via `@action` — `APIView` is not used for project views.
 - Dedicated serializers per action: `BaseSerializer` → `ListSerializer`, `DetailSerializer`, `CreateSerializer` (`write_only=True` password + `validate_password`), `UpdateSerializer`.
-- `ViewSet` + `DRFResponseMixin` (`apps/abstracts/mixins.py`) + decorators in `apps/abstracts/decorators.py`:
+- `DRFResponseMixin` (`apps/abstracts/mixins.py`) + decorators in `apps/abstracts/decorators.py`:
   - `@find_queryset_object_by_query_pk` — object lookup with consistent `400`/`404` responses.
   - `@validate_serializer_data` — validates `request.data` / `request.query_params` (`partial=True` for `PATCH`).
   - Decorator order from top to bottom: `@action` → `@throttle` → `@find_queryset_object_by_query_pk` → `@validate_serializer_data`.
 - API versioning (`v1/`) using `DefaultRouter(trailing_slash=False)`.
 - Soft-deleted rows (`deleted_at__isnull=True`) are excluded from all API queries and login checks.
 - **Simple JWT** authentication (`AUTH_HEADER_TYPES = ("JWT",)`), with `/api/token/`, `/api/token/refresh/`, and `/api/token/verify/`.
-- Object-level permissions (`BasePermission`) enforced via explicit `self.check_object_permissions(request, obj)`.
+- **Owner-based object permissions** (`BasePermission`) enforced via explicit `self.check_object_permissions(request, obj)` so only the resource owner (or admin where applicable) can access, update, or delete protected objects.
 
 ### 6. Redis: Cache, Rate Limiting & Pub/Sub (Lecture 11)
 - Caching via `django-redis` (`CACHES["default"]`), colon-separated cache keys (including page, language, and filters), `if data is None:` checks, and cache invalidation (`cache.delete` / `cache.delete_pattern`) on create, update, and delete.
@@ -82,8 +94,8 @@ Settings are structured in layers:
   - `CustomPageNumberPagination` (`?page=2&page_size=20` → `count`, `pages`, `page`, `next`, `previous`, `results`) — for catalogues and lists.
   - `CustomLimitOffsetPagination` (`?limit=10&offset=20`) — for offset-based tables.
   - `CustomCursorPagination` (`?cursor=...`, `ordering = "-id"` / `"-created_at"`) — for feeds, payment history, and reviews (single SQL query, no `OFFSET` or `COUNT(*)`).
-- Supported languages: `en`, `ru`, `kk` (Kazakh code is **`kk`**, not `kz`).
-- Language resolution order for API requests: user profile `preferred_language` (cached in Redis for 24h via `PreferredLanguageCacheAccessor`, activated by `UserLanguageMiddleware` right after `LocaleMiddleware`) → `Accept-Language` header → `LANGUAGE_CODE`.
+- Supported languages: **`en` (English — default, `LANGUAGE_CODE = "en"`)**, `ru` (Russian), and `kk` (Kazakh — code is **`kk`**, not `kz`).
+- Language resolution order for API requests: user profile `preferred_language` (defaults to `"en"`, cached in Redis for 24h via `PreferredLanguageCacheAccessor`, activated by `UserLanguageMiddleware` right after `LocaleMiddleware`) → `Accept-Language` header → `LANGUAGE_CODE = "en"`.
 - Use `gettext(...)` inside methods, `gettext_lazy(...)` in class bodies/constants, `%(name)s` placeholders (never f-strings inside `gettext`), `ngettext(...)` for pluralization (4 forms for `ru`, 2 for `kk`), and `with translation.override(user.preferred_language):` in Celery tasks.
 - Commit `.po` files to Git; add `*.mo` to `.gitignore`.
 
