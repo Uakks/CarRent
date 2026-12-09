@@ -1,109 +1,108 @@
 # CarRent
 
-Backend-сервис платформы аренды автомобилей на **Django** и **Django REST Framework**, разработанный по архитектуре и требованиям курса **Lectures 1–13** (на базе эталонного проекта `crm-django`) и доменной схеме CarRent из **14 моделей**.
+Backend service for a car rental platform built with **Django** and **Django REST Framework**, following the architectural standards from **Lectures 1–13** (based on the reference `crm-django` project) and the **14-model** CarRent domain schema.
 
 ---
 
-## Стек технологий
+## Tech Stack
 
 - **Python 3.12+**
 - **Django** & **Django REST Framework**
-- **JWT-аутентификация:** `djangorestframework-simplejwt` (`Authorization: JWT <access_token>`)
-- **Redis** (`django-redis`, `django-ratelimit`) — кэширование, rate limiting (`429` + `Retry-After`), Pub/Sub, брокер и result backend для Celery
-- **Celery + Celery Beat** — фоновые задачи, ретраи/fallback, workflows (`chain`, `group`, `chord`), расписание `crontab`
-- **Django Debug Toolbar** — отладка SQL-запросов в локальной среде
-- **python-decouple** — конфигурация окружений через `.env`
-- **SQLite** (локальная разработка) / **PostgreSQL** (production)
-- **GNU gettext (i18n / l10n)** — поддержка `en`, `ru`, `kk` (включая `ngettext` и `i18n_patterns`)
+- **JWT Authentication:** `djangorestframework-simplejwt` (`Authorization: JWT <access_token>`)
+- **Redis** (`django-redis`, `django-ratelimit`) — caching, rate limiting (`429` + `Retry-After`), Pub/Sub, Celery broker & result backend
+- **Celery + Celery Beat** — background tasks, retries & fallbacks, workflows (`chain`, `group`, `chord`), `crontab` schedules
+- **Django Debug Toolbar** — SQL query profiling in local development
+- **python-decouple** — environment-based configuration via `.env`
+- **SQLite** (local development) / **PostgreSQL** (production)
+- **GNU gettext (i18n / l10n)** — multilingual support for `en`, `ru`, and `kk` (including `ngettext` and `i18n_patterns`)
 
 ---
 
-## Архитектурные стандарты (Lectures 1–13)
+## Architectural Standards (Lectures 1–13)
 
-### 1. Конфигурация и окружения (Lecture 2)
-Настройки разделены по слоям:
+### 1. Configuration & Environments (Lecture 2)
+Settings are structured in layers:
 ```text
 .env  ──>  CarRent/conf.py  ──>  CarRent/base.py  ──>  CarRent/env/local.py
                                                   ├──> CarRent/env/prod.py
                                                   └──> CarRent/env/test.py
 ```
-- `CarRent/conf.py` — секреты и переменные из `.env` + настройки сторонних библиотек (`REST_FRAMEWORK`, `SIMPLE_JWT`).
-- `CarRent/base.py` — общие настройки Django (`DJANGO_AND_THIRD_PARTY_APPS + PROJECT_APPS`, Redis, Celery, i18n).
-- Выбор окружения в `manage.py`, `wsgi.py`, `asgi.py` и `celery.py` происходит через `CRM_ENV_ID` (`assert ENV_ID`).
-- Все приложения лежат в `apps/` и регистрируются полным путём (`apps.<app>.apps.<App>Config`).
-- Админ-панель скрыта за переменной `CRM_ADMIN_URL` (обязательно со слэшем `/` в конце) и обёрнута в `i18n_patterns`.
+- `CarRent/conf.py` — secrets and environment variables from `.env` plus third-party library config (`REST_FRAMEWORK`, `SIMPLE_JWT`).
+- `CarRent/base.py` — shared Django settings (`DJANGO_AND_THIRD_PARTY_APPS + PROJECT_APPS`, Redis, Celery, i18n).
+- `manage.py`, `wsgi.py`, `asgi.py`, and `celery.py` select the active environment via `CRM_ENV_ID` (`assert ENV_ID`).
+- All domain apps live under `apps/` and are registered using full config paths (`apps.<app>.apps.<App>Config`).
+- The admin panel URL is hidden via `CRM_ADMIN_URL` (must end with `/`) and wrapped in `i18n_patterns`.
 
-### 2. Модели и БД (Lecture 4)
-- Базовые абстрактные модели в `apps/abstracts/models.py`: `TimestampedModel` / `UUIDModel` (`created_at`, `updated_at`, `deleted_at`, soft delete в `delete()`).
-- Константы длин и ограничений выносятся на уровень класса модели (`TITLE_MAX_LEN`, `AMOUNT_MAX_DIGITS` и т.д.).
-- Для денег используется только `DecimalField` (никогда `FloatField`).
-- Связи защищены `on_delete=PROTECT`; при нескольких FK на одну модель обязательно задаётся `related_name`.
-- Перечисления — через `TextChoices`; ограничения БД — через `Meta.constraints` (`UniqueConstraint`, включая условные `condition=Q(deleted_at__isnull=True)`, `CheckConstraint`) и `Meta.indexes`.
-- Кастомный пользователь `CustomUser` (`AbstractBaseUser` + `PermissionsMixin` + `UUIDModel`): вход по `email` (`USERNAME_FIELD = "email"`), менеджер `CustomUserManager`; ссылки из других моделей — через `settings.AUTH_USER_MODEL` / `get_user_model()`.
-- У каждой модели реализован `__str__()`.
+### 2. Models & Database Design (Lecture 4)
+- Abstract base models in `apps/abstracts/models.py`: `TimestampedModel` / `UUIDModel` (`created_at`, `updated_at`, `deleted_at`, soft delete in `delete()`).
+- Field length and precision constants are declared at the model class level (`TITLE_MAX_LEN`, `AMOUNT_MAX_DIGITS`, etc.).
+- Monetary fields always use `DecimalField` (never `FloatField`).
+- Foreign keys use `on_delete=PROTECT`; multiple FKs to the same model always define explicit `related_name`.
+- Enums use `TextChoices`; database-level rules are enforced via `Meta.constraints` (`UniqueConstraint`, including conditional `condition=Q(deleted_at__isnull=True)`, `CheckConstraint`) and `Meta.indexes`.
+- Custom user model `CustomUser` (`AbstractBaseUser` + `PermissionsMixin` + `UUIDModel`): email-based login (`USERNAME_FIELD = "email"`), `CustomUserManager`; referenced across apps via `settings.AUTH_USER_MODEL` / `get_user_model()`.
+- Every model implements `__str__()`.
 
-### 3. Админ-панель (Lecture 5)
-- Регистрация через `@register(...)`, настроенные `list_display`, `list_display_links`, `list_filter`, `search_fields`, `list_per_page`, `fieldsets`, `readonly_fields`, `get_readonly_fields()`, `filter_horizontal`, `inlines` (`TabularInline`).
-- Переиспользуемый фильтр `IsDeletedListFilter(SimpleListFilter)` в `apps/abstracts/filters.py` для всех моделей с soft delete.
-- Кастомные формы `ModelForm` (`forms.py`) с валидацией `clean_<field>()` и `clean()`.
-- HTML в колонках — только через `format_html()` (не `mark_safe()` с пользовательскими данными).
-- Защита от жёсткого удаления через массовое действие `"Delete selected"`, а для кастомных действий — `@action(description=gettext_lazy(...), permissions=("change",))` с `ngettext`.
+### 3. Admin Panel (Lecture 5)
+- Registered with `@register(...)`, configured with `list_display`, `list_display_links`, `list_filter`, `search_fields`, `list_per_page`, `fieldsets`, `readonly_fields`, `get_readonly_fields()`, `filter_horizontal`, and `inlines` (`TabularInline`).
+- Reusable `IsDeletedListFilter(SimpleListFilter)` in `apps/abstracts/filters.py` for all soft-deletable models.
+- Custom `ModelForm` classes (`forms.py`) with `clean_<field>()` and `clean()` validation.
+- HTML rendering in admin columns uses `format_html()` exclusively (never `mark_safe()` with user-supplied data).
+- Bulk hard-deletion via `"Delete selected"` is disabled for soft-deletable models; custom bulk actions use `@action(description=gettext_lazy(...), permissions=("change",))` with `ngettext`.
 
-### 4. Management-команды (Lecture 6)
-- Команды в `apps/<app>/management/commands/` (`class Command(BaseCommand)`): аргументы через `add_arguments()`, вывод через `self.stdout.write()` + `self.style`, ошибки через `CommandError`, поддержка `--verbosity`.
-- При массовой генерации данных: **никаких SQL-запросов в цикле** (загрузка существующих ключей в `set` один раз, хэширование пароля один раз через `make_password()`, сохранение через `bulk_create(batch_size=500)`).
+### 4. Management Commands (Lecture 6)
+- Located in `apps/<app>/management/commands/` (`class Command(BaseCommand)`): CLI arguments via `add_arguments()`, output via `self.stdout.write()` + `self.style`, errors via `CommandError`, and `--verbosity` support.
+- Bulk data generation avoids queries inside loops: preload existing unique keys into a `set`, hash passwords once with `make_password()`, and insert via `bulk_create(batch_size=500)`.
 
-### 5. REST API, миксины, декораторы, JWT и права (Lectures 9–10)
-- Раздельные сериализаторы по назначению: `BaseSerializer` → `ListSerializer`, `DetailSerializer`, `CreateSerializer` (с `write_only=True` для пароля и `validate_password`), `UpdateSerializer`.
-- `ViewSet` + `DRFResponseMixin` (`apps/abstracts/mixins.py`) + декораторы в `apps/abstracts/decorators.py`:
-  - `@find_queryset_object_by_query_pk` — поиск объекта и единые ответы `400`/`404`.
-  - `@validate_serializer_data` — валидация `request.data` / `request.query_params` (`partial=True` для `PATCH`).
-  - Порядок декораторов сверху вниз: `@action` → `@throttle` → `@find_queryset_object_by_query_pk` → `@validate_serializer_data`.
-- Версионирование маршрутов `v1/` через `DefaultRouter(trailing_slash=False)`.
-- Во всех выборках и при логине исключаются мягко удалённые записи (`deleted_at__isnull=True`).
-- Аутентификация через **Simple JWT** (`AUTH_HEADER_TYPES = ("JWT",)`), эндпоинты `/api/token/`, `/api/token/refresh/`, `/api/token/verify/`.
-- Объектные права (`BasePermission`) с явным вызовом `self.check_object_permissions(request, obj)`.
+### 5. REST API, Mixins, Decorators, JWT & Permissions (Lectures 9–10)
+- Dedicated serializers per action: `BaseSerializer` → `ListSerializer`, `DetailSerializer`, `CreateSerializer` (`write_only=True` password + `validate_password`), `UpdateSerializer`.
+- `ViewSet` + `DRFResponseMixin` (`apps/abstracts/mixins.py`) + decorators in `apps/abstracts/decorators.py`:
+  - `@find_queryset_object_by_query_pk` — object lookup with consistent `400`/`404` responses.
+  - `@validate_serializer_data` — validates `request.data` / `request.query_params` (`partial=True` for `PATCH`).
+  - Decorator order from top to bottom: `@action` → `@throttle` → `@find_queryset_object_by_query_pk` → `@validate_serializer_data`.
+- API versioning (`v1/`) using `DefaultRouter(trailing_slash=False)`.
+- Soft-deleted rows (`deleted_at__isnull=True`) are excluded from all API queries and login checks.
+- **Simple JWT** authentication (`AUTH_HEADER_TYPES = ("JWT",)`), with `/api/token/`, `/api/token/refresh/`, and `/api/token/verify/`.
+- Object-level permissions (`BasePermission`) enforced via explicit `self.check_object_permissions(request, obj)`.
 
-### 6. Redis: кэш, rate limit и Pub/Sub (Lecture 11)
-- Кэш через `django-redis` (`CACHES["default"]`), ключи с разделителем `:` (включают страницу, язык и фильтры), проверка `if data is None:`, обязательная инвалидация (`cache.delete` / `cache.delete_pattern`) при создании, обновлении и удалении.
-- Ограничение частоты запросов через `django-ratelimit` и декоратор `@throttle(rate="5/m", key="user_or_ip")` с ответом `429 Too Many Requests`, заголовком `Retry-After` и полем `retry_after` в теле.
-- **Redis Pub/Sub** (`get_redis_connection("default").publish(...)` + management-команда подписчика) — для real-time событий (новые регистрации, заказы, оплаты).
+### 6. Redis: Cache, Rate Limiting & Pub/Sub (Lecture 11)
+- Caching via `django-redis` (`CACHES["default"]`), colon-separated cache keys (including page, language, and filters), `if data is None:` checks, and cache invalidation (`cache.delete` / `cache.delete_pattern`) on create, update, and delete.
+- Rate limiting via `django-ratelimit` and `@throttle(rate="5/m", key="user_or_ip")` returning `429 Too Many Requests` with the `Retry-After` header and `retry_after` payload field.
+- **Redis Pub/Sub** (`get_redis_connection("default").publish(...)` + subscriber management command) for real-time events (registrations, orders, payments).
 
-### 7. Celery: фоновые, периодические задачи и workflows (Lecture 12)
-- Инициализация в `CarRent/celery.py` и импорт в `CarRent/__init__.py`; брокер и result backend — Redis, сериализация — JSON.
-- Задачи оформляются через `@shared_task(name=...)` в `apps/<app>/tasks.py`. В аргументы передаются **только ID** (не объекты моделей!).
-- Вызов из транзакций — через `transaction.on_commit(lambda: task.delay(...))`.
-- Обработка сбоев: `autoretry_for` + `retry_backoff` + `max_retries` или ручной `bind=True` с `self.retry(countdown=...)` и fallback (сохранение в Redis / базовый класс `LoggedTask` с `on_failure`).
-- Периодические задачи через **Celery Beat** (`crontab(...)`); запускается строго **один** экземпляр beat, `celerybeat-schedule*` добавлен в `.gitignore`.
-- Сложные сценарии строятся через `chain`, `group`, `chord` и errback `.on_error(...)`.
+### 7. Celery: Background Tasks, Periodic Schedules & Workflows (Lecture 12)
+- Configured in `CarRent/celery.py` and imported in `CarRent/__init__.py`; Redis serves as both broker and result backend with JSON serialization.
+- Tasks are defined with `@shared_task(name=...)` in `apps/<app>/tasks.py` and receive **IDs only** (never model instances).
+- Tasks triggered inside database transactions use `transaction.on_commit(lambda: task.delay(...))`.
+- Fault tolerance: `autoretry_for` + `retry_backoff` + `max_retries`, or manual `bind=True` retries with `self.retry(countdown=...)` and fallbacks (Redis dead-letter list / `LoggedTask` base class with `on_failure`).
+- Periodic tasks run via **Celery Beat** (`crontab(...)`); run strictly **one** beat instance and keep `celerybeat-schedule*` in `.gitignore`.
+- Multi-step workflows use `chain`, `group`, `chord`, and `.on_error(...)` errbacks.
 
-### 8. Пагинация и локализация i18n (Lecture 13)
-- Три пагинатора в `apps/abstracts/paginators.py` (всегда с явным `order_by()` и `max_page_size`):
-  - `CustomPageNumberPagination` (`?page=2&page_size=20` → `count`, `pages`, `page`, `next`, `previous`, `results`) — для каталогов и списков.
-  - `CustomLimitOffsetPagination` (`?limit=10&offset=20`) — для табличных выборок.
-  - `CustomCursorPagination` (`?cursor=...`, `ordering = "-id"` / `"-created_at"`) — для лент, истории платежей и отзывов (1 SQL-запрос, без `OFFSET` и `COUNT(*)`).
-- Языки: `en`, `ru`, `kk` (код казахского — **`kk`**, не `kz`).
-- Приоритет выбора языка для API: `preferred_language` из профиля (кэшируется в Redis на 24 часа через `PreferredLanguageCacheAccessor`, считывается в `UserLanguageMiddleware` сразу после `LocaleMiddleware`) → заголовок `Accept-Language` → `LANGUAGE_CODE`.
-- В методах — `gettext(...)`, в теле классов и константах — `gettext_lazy(...)`, параметры — только через `%(name)s` (без f-strings!), множественное число — через `ngettext(...)` (4 формы для `ru`, 2 для `kk`).
-- В Celery-задачах без HTTP-запроса язык включается через `with translation.override(user.preferred_language):`.
-- В Git коммитятся `.po`, а `*.mo` добавлены в `.gitignore`.
+### 8. Pagination & Internationalization (Lecture 13)
+- Three paginators in `apps/abstracts/paginators.py` (always paired with explicit `order_by()` and `max_page_size`):
+  - `CustomPageNumberPagination` (`?page=2&page_size=20` → `count`, `pages`, `page`, `next`, `previous`, `results`) — for catalogues and lists.
+  - `CustomLimitOffsetPagination` (`?limit=10&offset=20`) — for offset-based tables.
+  - `CustomCursorPagination` (`?cursor=...`, `ordering = "-id"` / `"-created_at"`) — for feeds, payment history, and reviews (single SQL query, no `OFFSET` or `COUNT(*)`).
+- Supported languages: `en`, `ru`, `kk` (Kazakh code is **`kk`**, not `kz`).
+- Language resolution order for API requests: user profile `preferred_language` (cached in Redis for 24h via `PreferredLanguageCacheAccessor`, activated by `UserLanguageMiddleware` right after `LocaleMiddleware`) → `Accept-Language` header → `LANGUAGE_CODE`.
+- Use `gettext(...)` inside methods, `gettext_lazy(...)` in class bodies/constants, `%(name)s` placeholders (never f-strings inside `gettext`), `ngettext(...)` for pluralization (4 forms for `ru`, 2 for `kk`), and `with translation.override(user.preferred_language):` in Celery tasks.
+- Commit `.po` files to Git; add `*.mo` to `.gitignore`.
 
 ---
 
-## Структура проекта
+## Project Structure
 
 ```text
 CarRent/
 ├── CarRent/
-│   ├── __init__.py             # Импорт celery_app при старте Django
-│   ├── base.py                 # Базовые настройки: apps, middleware, Redis, Celery, i18n
-│   ├── conf.py                 # .env, REST_FRAMEWORK, SIMPLE_JWT
-│   ├── celery.py               # Celery app + beat_schedule
-│   ├── urls.py                 # API-роуты, /api/token/*, debug_toolbar, i18n_patterns для admin
+│   ├── __init__.py             # Loads celery_app on Django startup
+│   ├── base.py                 # Shared settings: apps, middleware, Redis, Celery, i18n
+│   ├── conf.py                 # .env config, REST_FRAMEWORK, SIMPLE_JWT
+│   ├── celery.py               # Celery app & beat_schedule
+│   ├── urls.py                 # API routes, /api/token/*, debug_toolbar, i18n_patterns for admin
 │   └── env/
 │       ├── local.py            # DEBUG=True, SQLite, console email, SQL logging, INTERNAL_IPS
 │       ├── prod.py             # DEBUG=False, PostgreSQL
-│       └── test.py             # LocMemCache, синхронный Celery (eager)
+│       └── test.py             # LocMemCache, eager Celery
 ├── apps/
 │   ├── abstracts/              # models.py, mixins.py, decorators.py, paginators.py, filters.py, localization.py, rate_limits.py
 │   ├── users/                  # CustomUser, JWT login/register, caches.py, middlewares.py, permissions.py, tasks.py, management/commands/
@@ -122,53 +121,53 @@ CarRent/
 
 ---
 
-## Доменная модель (14 сущностей)
+## Domain Model (14 Entities)
 
-| Приложение | Модели | Описание |
+| App | Models | Description |
 |---|---|---|
-| `users` | `CustomUser` | Пользователи (вход по `email`, `preferred_language`, телефон, роли) |
-| `categories` | `Category` | Категории авто с мультиязычными полями (`name_en/ru/kk`, `description_en/ru/kk`) |
-| `cars` | `Brand`, `CarModel`, `City`, `Car`, `CarPhoto`, `AvailabilityBlock` | Справочники, объявления авто, фотогалерея и блокировки дат |
-| `orders` | `RentalOrder` | Заказы на аренду: даты, `billable_days`, `price_per_day`, `total_amount`, статусы, `hold_expires_at` |
-| `payments` | `Payment`, `Refund` | Оплата заказов и возвраты с `idempotency_key`, провайдером, статусами и `CheckConstraint` на суммы |
-| `reviews` | `Review` | Отзыв `1..5` (1-к-1 к завершённому `RentalOrder`) с `original_language` и `comment_en/ru/kk` |
-| `favourites` | `Favourite` | Избранные авто пользователя (`unique(user, car)`) |
-| `matching` | `MatchingPreference` | Сохранённые фильтры поиска (`unique(user, name)`) |
+| `users` | `CustomUser` | Users (email login, `preferred_language`, phone, roles) |
+| `categories` | `Category` | Car categories with localized fields (`name_en/ru/kk`, `description_en/ru/kk`) |
+| `cars` | `Brand`, `CarModel`, `City`, `Car`, `CarPhoto`, `AvailabilityBlock` | Lookups, car listings, photo gallery, and availability blocks |
+| `orders` | `RentalOrder` | Rental bookings: dates, `billable_days`, `price_per_day`, `total_amount`, statuses, `hold_expires_at` |
+| `payments` | `Payment`, `Refund` | Order payments and refunds with `idempotency_key`, provider tracking, statuses, and amount `CheckConstraint`s |
+| `reviews` | `Review` | Rating `1..5` (1-to-1 with a completed `RentalOrder`), `original_language`, and `comment_en/ru/kk` |
+| `favourites` | `Favourite` | User favourite cars (`unique(user, car)`) |
+| `matching` | `MatchingPreference` | Saved search filters (`unique(user, name)`) |
 
 ---
 
-## Основные API-эндпоинты
+## Core API Endpoints
 
-Защищённые запросы передают токен в заголовке `Authorization: JWT <access_token>` (и при необходимости `Accept-Language: ru|kk|en` для неавторизованных запросов).
+Authenticated requests must include `Authorization: JWT <access_token>` (unauthenticated requests can pass `Accept-Language: ru|kk|en`).
 
-| Группа | Префикс | Основные эндпоинты и пагинация |
+| Group | Prefix | Endpoints & Pagination |
 |---|---|---|
 | **JWT Auth** | `/api/token/` | `POST /api/token/`, `POST /api/token/refresh/`, `POST /api/token/verify/` |
 | **Users** | `/api/users/v1/` | `POST /users/register`, `POST /users/login` (`@throttle("5/m")`), `GET/PATCH /users/me`, CRUD `/users/{id}` (`PageNumber`) |
-| **Catalog** | `/api/cars/v1/`, `/api/categories/v1/` | Каталог авто и категорий с фильтрацией, кэшированием и `PageNumber` |
-| **Orders** | `/api/orders/v1/` | Создание брони (`RentalOrder`), просмотр своих заказов (`PageNumber`), смена статусов |
-| **Payments** | `/api/payments/v1/` | `GET/POST /payments` (`Cursor`), `GET /payments/{id}`, `POST /payments/{id}/pay` (атомарно обновляет платёж и заказ) |
-| **Refunds** | `/api/payments/v1/` | `GET/POST /refunds` (`Cursor`), `GET /refunds/{id}` (валидация суммы возвратов ≤ суммы платежа) |
-| **Reviews** | `/api/reviews/v1/` | `GET /reviews` (публично, `Cursor`, фильтры `?car=`, `?order=`, `?rating=`), `POST/PATCH/DELETE` (только арендатор завершённого заказа) |
-| **Favourites & Matching** | `/api/favourites/v1/`, `/api/matching/v1/` | Избранное и сохранённые фильтры подбора |
+| **Catalog** | `/api/cars/v1/`, `/api/categories/v1/` | Car & category listings with filtering, caching, and `PageNumber` |
+| **Orders** | `/api/orders/v1/` | Create rental booking (`RentalOrder`), list own orders (`PageNumber`), status transitions |
+| **Payments** | `/api/payments/v1/` | `GET/POST /payments` (`Cursor`), `GET /payments/{id}`, `POST /payments/{id}/pay` (atomically marks paid & updates order) |
+| **Refunds** | `/api/payments/v1/` | `GET/POST /refunds` (`Cursor`), `GET /refunds/{id}` (validates total refunded amount ≤ payment amount) |
+| **Reviews** | `/api/reviews/v1/` | `GET /reviews` (public, `Cursor`, filters `?car=`, `?order=`, `?rating=`), `POST/PATCH/DELETE` (renter of completed order only) |
+| **Favourites & Matching** | `/api/favourites/v1/`, `/api/matching/v1/` | Manage favourites and saved matching preferences |
 
 ---
 
-## Быстрый старт
+## Quick Start
 
-### 1. Виртуальное окружение и зависимости
+### 1. Virtual Environment & Dependencies
 
 ```bash
-git clone <url-репозитория>
+git clone <repository-url>
 cd CarRent
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 2. Переменные окружения (`.env`)
+### 2. Environment Variables (`.env`)
 
-Создайте файл `.env` в корне проекта (не коммитится в Git):
+Create a `.env` file in the project root (excluded from Git):
 
 ```env
 CRM_SECRET_KEY=replace-with-a-long-random-secret-key
@@ -183,23 +182,23 @@ REDIS_URL=redis://127.0.0.1:6379/1
 CRM_REDIS_CACHE_URL=redis://127.0.0.1:6379/1
 CRM_CELERY_BROKER_URL=redis://127.0.0.1:6379/0
 
-# Опционально: Google Translate API для перевода отзывов
+# Optional: Google Translate API for automatic review translations
 CRM_TRANSLATION_API_KEY=
 
-# Почта (локально — вывод в консоль)
+# Email (prints to console locally)
 CRM_EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 CRM_FROM_EMAIL=CarRent <noreply@carrent.local>
 ```
 
-### 3. Запуск Redis (Docker)
+### 3. Start Redis (Docker)
 
 ```bash
 docker compose up -d
-# Проверка:
+# Verify:
 docker compose exec redis redis-cli ping   # PONG
 ```
 
-### 4. Миграции, переводы и суперпользователь
+### 4. Migrations, Translations & Superuser
 
 ```bash
 python manage.py migrate
@@ -207,50 +206,50 @@ python manage.py compilemessages --ignore=.venv
 python manage.py createsuperuser
 ```
 
-### 5. Запуск сервисов (3 терминала)
+### 5. Run Services (3 Terminals)
 
 ```bash
-# Терминал 1 — Django
+# Terminal 1 — Django server
 python manage.py runserver
 
-# Терминал 2 — Celery worker (Windows: добавить --pool=threads --concurrency=4 или --pool=solo)
+# Terminal 2 — Celery worker (Windows: add --pool=threads --concurrency=4 or --pool=solo)
 celery -A CarRent worker --loglevel=info --concurrency=4
 
-# Терминал 3 — Celery Beat (запускать строго в одном экземпляре!)
+# Terminal 3 — Celery Beat (run strictly one instance!)
 celery -A CarRent beat --loglevel=info
 ```
 
-Админ-панель с выбором языка в URL:
+Admin panel with language prefix in the URL:
 - `http://127.0.0.1:8000/en/custom_admin/`
 - `http://127.0.0.1:8000/ru/custom_admin/`
 - `http://127.0.0.1:8000/kk/custom_admin/`
 
 ---
 
-## Тестирование и локализация
+## Testing & Internationalization
 
 ```bash
-# Запуск всех тестов (LocMemCache, синхронный Celery)
+# Run full test suite (LocMemCache, synchronous Celery)
 python manage.py test --settings=CarRent.env.test
 
-# Тесты конкретных приложений
+# Run tests for specific apps
 python manage.py test apps.payments apps.reviews --settings=CarRent.env.test
 
-# Обновление и компиляция переводов (требуется GNU gettext)
+# Extract and compile translation files (requires GNU gettext)
 python manage.py makemessages -l ru -l kk --ignore=.venv
 python manage.py compilemessages --ignore=.venv
 ```
 
 ---
 
-## Периодические задачи Celery Beat
+## Periodic Celery Beat Tasks
 
-Настроены в `CarRent/base.py` / `CarRent/celery.py`:
-- `orders.expire_holds` — отмена истёкших броней (каждую минуту)
-- `payments.process_pending_refunds` — обработка ожидающих возвратов (каждые 5 минут)
-- `apps.favourites.tasks.refresh_favourite_availability` — обновление доступности избранного (каждые 5 минут)
-- `apps.cars.tasks.refresh_car_summaries` — обновление сводок по авто (каждые 10 минут)
-- `apps.categories.tasks.refresh_all_category_statistics` — статистика категорий (каждые 10 минут)
-- `apps.matching.tasks.refresh_saved_matches` — обновление подборок (каждые 10 минут)
-- `apps.reviews.tasks.translate_pending_reviews` — перевод отзывов на `en`/`ru`/`kk` (раз в час)
-- `apps.users.tasks.clear_expired_sessions` — очистка устаревших сессий (раз в сутки)
+Configured in `CarRent/base.py` / `CarRent/celery.py`:
+- `orders.expire_holds` — expire timed-out rental holds (every minute)
+- `payments.process_pending_refunds` — process pending refunds (every 5 minutes)
+- `apps.favourites.tasks.refresh_favourite_availability` — refresh availability of favourited cars (every 5 minutes)
+- `apps.cars.tasks.refresh_car_summaries` — refresh car rating and summary caches (every 10 minutes)
+- `apps.categories.tasks.refresh_all_category_statistics` — refresh category stats (every 10 minutes)
+- `apps.matching.tasks.refresh_saved_matches` — refresh saved matching preferences (every 10 minutes)
+- `apps.reviews.tasks.translate_pending_reviews` — translate pending review comments into `en`/`ru`/`kk` (hourly)
+- `apps.users.tasks.clear_expired_sessions` — clear expired Django sessions (daily)
