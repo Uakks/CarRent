@@ -318,3 +318,79 @@ msgstr "Добро пожаловать в CarRent"
 msgid ""
 "Your CarRent account is ready. You can now browse cars and create a rental."
 msgstr "Ваша учётная запись CarRent готова. Теперь вы можете искать автомобили и оформлять аренду."
+
+#: apps/abstracts/decorators.py
+msgid "%(entity)s ID is required."
+msgstr "%(entity)s: нужно указать ID."
+
+#: apps/abstracts/decorators.py
+msgid "%(entity)s ID must be a valid UUID."
+msgstr "%(entity)s: ID должен быть корректным UUID."
+
+#: apps/abstracts/decorators.py
+msgid "%(entity)s with ID %(pk)s hasn't been found."
+msgstr "%(entity)s: объект с ID %(pk)s не найден."
+
+#: apps/abstracts/decorators.py
+msgid "Multiple %(entity)s objects returned for ID %(pk)s."
+msgstr "%(entity)s: найдено несколько объектов с ID %(pk)s."
+
+#: apps/cars/views/cars.py
+msgid "Car"
+msgstr "Автомобиль"
+
+#: apps/cars/views/catalogue.py
+msgid "Brand"
+msgstr "Бренд"
+
+#: apps/cars/views/catalogue.py
+msgid "Car model"
+msgstr "Модель автомобиля"
+
+#: apps/cars/views/catalogue.py
+msgid "City"
+msgstr "Город"
+
+#: apps/cars/views/media.py
+msgid "Photo"
+msgstr "Фото"
+
+#: apps/cars/views/media.py
+msgid "Availability block"
+msgstr "Период недоступности"
+
+#: apps/favourites/views.py
+msgid "Favourite"
+msgstr "Избранное"
+
+#: apps/cars/views/cars.py
+msgid "Car hasn't been found."
+msgstr "Автомобиль не найден."
+
+#: apps/cars/serializers/cars.py
+msgid "Enter a year from %(min)s to %(max)s."
+msgstr "Укажите год от %(min)s до %(max)s."
+
+#: apps/cars/serializers/catalogue.py
+msgid "A brand with this name already exists."
+msgstr "Бренд с таким названием уже существует."
+
+#: apps/cars/serializers/catalogue.py
+msgid "This brand already has a model with this name."
+msgstr "У этого бренда уже есть модель с таким названием."
+
+#: apps/cars/views/catalogue.py
+msgid "This brand has car models."
+msgstr "У этого бренда есть модели автомобилей."
+
+#: apps/cars/views/catalogue.py
+msgid "This car model is used by cars."
+msgstr "Эта модель используется в автомобилях."
+
+#: apps/cars/views/catalogue.py
+msgid "This city has cars."
+msgstr "В этом городе есть автомобили."
+
+#: apps/favourites/views.py
+msgid "Availability refresh queued."
+msgstr "Обновление доступности поставлено в очередь."

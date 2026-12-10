@@ -318,3 +318,79 @@ msgstr "CarRent-ке қош келдіңіз"
 msgid ""
 "Your CarRent account is ready. You can now browse cars and create a rental."
 msgstr "CarRent тіркелгіңіз дайын. Енді көліктерді қарап, жалға алу тапсырысын жасай аласыз."
+
+#: apps/abstracts/decorators.py
+msgid "%(entity)s ID is required."
+msgstr "%(entity)s: ID көрсету керек."
+
+#: apps/abstracts/decorators.py
+msgid "%(entity)s ID must be a valid UUID."
+msgstr "%(entity)s: ID дұрыс UUID болуы керек."
+
+#: apps/abstracts/decorators.py
+msgid "%(entity)s with ID %(pk)s hasn't been found."
+msgstr "%(entity)s: ID %(pk)s нысаны табылмады."
+
+#: apps/abstracts/decorators.py
+msgid "Multiple %(entity)s objects returned for ID %(pk)s."
+msgstr "%(entity)s: ID %(pk)s бойынша бірнеше нысан табылды."
+
+#: apps/cars/views/cars.py
+msgid "Car"
+msgstr "Көлік"
+
+#: apps/cars/views/catalogue.py
+msgid "Brand"
+msgstr "Бренд"
+
+#: apps/cars/views/catalogue.py
+msgid "Car model"
+msgstr "Көлік моделі"
+
+#: apps/cars/views/catalogue.py
+msgid "City"
+msgstr "Қала"
+
+#: apps/cars/views/media.py
+msgid "Photo"
+msgstr "Фото"
+
+#: apps/cars/views/media.py
+msgid "Availability block"
+msgstr "Қолжетімсіздік кезеңі"
+
+#: apps/favourites/views.py
+msgid "Favourite"
+msgstr "Таңдаулы"
+
+#: apps/cars/views/cars.py
+msgid "Car hasn't been found."
+msgstr "Көлік табылмады."
+
+#: apps/cars/serializers/cars.py
+msgid "Enter a year from %(min)s to %(max)s."
+msgstr "%(min)s мен %(max)s аралығындағы жылды көрсетіңіз."
+
+#: apps/cars/serializers/catalogue.py
+msgid "A brand with this name already exists."
+msgstr "Мұндай атауы бар бренд бұрыннан бар."
+
+#: apps/cars/serializers/catalogue.py
+msgid "This brand already has a model with this name."
+msgstr "Бұл брендте мұндай атауы бар модель бұрыннан бар."
+
+#: apps/cars/views/catalogue.py
+msgid "This brand has car models."
+msgstr "Бұл брендтің көлік модельдері бар."
+
+#: apps/cars/views/catalogue.py
+msgid "This car model is used by cars."
+msgstr "Бұл модель көліктерде қолданылады."
+
+#: apps/cars/views/catalogue.py
+msgid "This city has cars."
+msgstr "Бұл қалада көліктер бар."
+
+#: apps/favourites/views.py
+msgid "Availability refresh queued."
+msgstr "Қолжетімділікті жаңарту кезекке қойылды."
