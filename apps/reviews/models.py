@@ -25,3 +25,8 @@ class Review(UUIDModel):
 
     def __str__(self):
         return f"Review for order {self.order_id} ({self.rating}/5)"
+    def set_comment(self, text, language):
+        for code in Language.values:
+            setattr(self, f"comment_{code}", None)
+        self.original_language = language
+        setattr(self, f"comment_{language}", (text or "").strip() or None)

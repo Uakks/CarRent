@@ -16,6 +16,7 @@ from django.db.models import (
     QuerySet,
 )
 from django.utils.translation import gettext
+from django_ratelimit.core import get_usage
 
 # Django REST Framework
 from rest_framework.request import Request as DRFRequest
@@ -24,6 +25,7 @@ from rest_framework.serializers import Serializer
 from rest_framework.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_404_NOT_FOUND,
+    HTTP_429_TOO_MANY_REQUESTS,
 )
 
 
@@ -178,6 +180,43 @@ def find_queryset_object_by_query_pk(
                     status=HTTP_400_BAD_REQUEST,
                 )
 
+            return func(self, request, *args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+def throttle(rate: str, key: str = "user_or_ip") -> Callable:
+    """
+    Decorator to limit requests via django-ratelimit.
+    Returns 429 with the Retry-After header and the retry_after field.
+    """
+
+    def decorator(
+        func: Callable[..., DRFResponse],
+    ) -> Callable[..., DRFResponse]:
+        group: str = f"{func.__module__}.{func.__qualname__}"
+
+        @wraps(func)
+        def wrapper(
+            self: Any,
+            request: DRFRequest,
+            *args: tuple[Any, ...],
+            **kwargs: dict[str, Any],
+        ) -> DRFResponse:
+            usage = get_usage(request, group=group, key=key, rate=rate, increment=True)
+            if usage and usage["should_limit"]:
+                retry_after: int = max(int(usage["time_left"]), 1)
+                response = DRFResponse(
+                    data={
+                        "details": [gettext("Too many requests.")],
+                        "retry_after": retry_after,
+                    },
+                    status=HTTP_429_TOO_MANY_REQUESTS,
+                )
+                response["Retry-After"] = str(retry_after)
+                return response
             return func(self, request, *args, **kwargs)
 
         return wrapper

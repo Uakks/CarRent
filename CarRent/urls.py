@@ -18,19 +18,23 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView, TokenVerifyView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/token/verify/', TokenVerifyView.as_view(), name='token_verify'),
     path('api/', include('apps.payments.urls')),
     path('api/', include('apps.users.urls')),
     # Uncomment the line of your app together with its urls.py
     # (the app's urls.py registers its ViewSets under "v1/").
     # path('api/categories/', include('apps.categories.urls')),
     path('api/cars/', include('apps.cars.urls')),
-    # path('api/orders/', include('apps.orders.urls')),
+    path('api/orders/', include('apps.orders.urls')),
     path('api/favourites/', include('apps.favourites.urls')),
     # path('api/matching/', include('apps.matching.urls')),
-    # path('api/reviews/', include('apps.reviews.urls')),
+    path('api/reviews/', include('apps.reviews.urls')),
 ]
 
 if settings.DEBUG:
