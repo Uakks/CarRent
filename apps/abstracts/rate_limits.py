@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from redis import RedisError, Redis
 from rest_framework.exceptions import APIException, NotAuthenticated, Throttled
 
-WINDOW_SECONDS = {'seconds' : 1, 'minute' : 60}
+WINDOW_SECONDS = {'second': 1, 'seconds': 1, 'minute': 60}
 INCREMENT_WINDOW = '''
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
@@ -34,8 +34,10 @@ def rate_limit(*, scope, requests, period='minute'):
         @wraps(method)
         def limited(view, request, *args, **kwargs):
             ip = request.META.get('REMOTE_ADDR', 'unknown')
-            if scope == 'user' and not request.user.is_authenticated:
+            if scope != 'ip' and request.user.is_authenticated:
                 identity = f'user:{request.user.pk}'
+            elif scope == 'user':
+                raise NotAuthenticated()
             else:
                 identity = f'ip:{ip}'
 
@@ -43,7 +45,7 @@ def rate_limit(*, scope, requests, period='minute'):
                 match = request.resolver_match
                 endpoint = match.view_name if match else type(view).__name__
                 policy = f'{method.__module__}.{method.__qualname__}'
-                bucket = f'{endpoint}:{request.method}:{policy}:{scope}:{period}:{identity}'
+                bucket = f'{endpoint}:{request.method}:{policy}:{scope}:{window_seconds}:{identity}'
                 digest = hashlib.sha256(bucket.encode()).hexdigest()
                 now = time.time()
                 window = int(now // window_seconds)

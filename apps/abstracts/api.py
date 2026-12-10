@@ -1,7 +1,7 @@
 from django.utils import translation
 from rest_framework.viewsets import ModelViewSet
 
-from .localization import request_language
+from .localization import activate_user_language
 from .rate_limits import rate_limit
 
 class ActiveModelViewSet(ModelViewSet):
@@ -17,12 +17,8 @@ class ActiveModelViewSet(ModelViewSet):
     @rate_limit(scope='ip', requests=300)
     def perform_authentication(self, request):
         super().perform_authentication(request)
-        http_request = request._request
-        cached_user = getattr(http_request, '_language_user_id', None)
-        if not hasattr(http_request, 'LANGUAGE_CODE') or cached_user != request.user.pk:
-            http_request.LANGUAGE_CODE = request_language(request)
-            http_request._language_user_id = request.user.pk
-        translation.activate(http_request.LANGUAGE_CODE)
+        if request.user.is_authenticated:
+            activate_user_language(request._request, request.user)
 
     @rate_limit(scope='user_or_ip', requests=120)
     def check_permissions(self, request):

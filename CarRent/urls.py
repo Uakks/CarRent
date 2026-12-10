@@ -27,13 +27,11 @@ urlpatterns = [
     path('api/token/verify/', TokenVerifyView.as_view(), name='token_verify'),
     path('api/payments/', include('apps.payments.urls')),
     path('api/', include('apps.users.urls')),
-    # Uncomment the line of your app together with its urls.py
-    # (the app's urls.py registers its ViewSets under "v1/").
+    path('api/', include('apps.matching.urls')),
     path('api/categories/', include('apps.categories.urls')),
     path('api/cars/', include('apps.cars.urls')),
     path('api/orders/', include('apps.orders.urls')),
     path('api/favourites/', include('apps.favourites.urls')),
-    # path('api/matching/', include('apps.matching.urls')),
     path('api/reviews/', include('apps.reviews.urls')),
 ]
 

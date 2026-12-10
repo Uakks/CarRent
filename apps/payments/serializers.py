@@ -3,11 +3,19 @@ from decimal import Decimal
 from typing import Any, Optional
 
 from django.db.models import Sum
+from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.orders.models import RentalOrder
 from apps.payments.models import Payment, Refund
+
+
+def validate_payment_terms(order: RentalOrder, amount: Decimal, currency: str) -> None:
+    if amount != order.total_amount:
+        raise serializers.ValidationError({"amount": gettext("The amount must match the order total.")})
+    if currency.upper() != order.currency.upper():
+        raise serializers.ValidationError({"currency": gettext("The currency must match the order currency.")})
 
 
 class RefundBaseSerializer(serializers.ModelSerializer):
@@ -199,11 +207,18 @@ class PaymentCreateSerializer(PaymentBaseSerializer):
                 raise serializers.ValidationError(
                     gettext("You can only create payments for your own orders.")
                 )
-        if order.status in (RentalOrder.Status.CANCELLED, RentalOrder.Status.EXPIRED):
+        if order.status != RentalOrder.Status.PENDING or (
+            order.hold_expires_at is not None and order.hold_expires_at <= timezone.now()
+        ):
             raise serializers.ValidationError(
-                gettext("Cannot create a payment for a cancelled or expired order.")
+                gettext("This order can no longer be paid.")
             )
         return order
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        order = attrs["order"]
+        validate_payment_terms(order, attrs["amount"], attrs.get("currency", order.currency))
+        return attrs
 
     def create(self, validated_data: dict[str, Any]) -> Payment:
         order: RentalOrder = validated_data["order"]

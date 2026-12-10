@@ -6,8 +6,6 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import override_settings
-from django.urls import include, path
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -20,14 +18,9 @@ from apps.matching.models import MatchingPreference
 from apps.matching.tasks import refresh_saved_matches
 from apps.orders.models import RentalOrder
 
-urlpatterns = [
-    path("api/", include("apps.matching.urls")),
-]
-
 User = get_user_model()
 
 
-@override_settings(ROOT_URLCONF=__name__)
 class MatchingPreferenceAPITests(APITestCase):
     def setUp(self):
         cache.clear()

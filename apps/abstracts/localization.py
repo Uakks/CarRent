@@ -23,19 +23,27 @@ def cache_preferred_language(user_id, value):
     except RedisError:
         pass
 
-def request_language(request):
-    user = request.user
-    if user.is_authenticated:
-        try:
-            saved = cache.get(preferred_language_key(user.pk))
-        except RedisError:
-            saved = None
+def preferred_language(user):
+    try:
+        saved = cache.get(preferred_language_key(user.pk))
+    except RedisError:
+        saved = None
 
-        if saved is None:
-            saved = user.preferred_language
-            cache_preferred_language(user.pk, saved)
-        return language_code(saved)
+    if saved is None:
+        saved = user.preferred_language
+        cache_preferred_language(user.pk, saved)
+    return language_code(saved)
+
+def request_language(request):
+    if request.user.is_authenticated:
+        return preferred_language(request.user)
     return language_code(translation.get_language_from_request(request))
+
+def activate_user_language(request, user):
+    if getattr(request, '_language_user_id', None) != user.pk or not hasattr(request, 'LANGUAGE_CODE'):
+        request.LANGUAGE_CODE = preferred_language(user)
+        request._language_user_id = user.pk
+    translation.activate(request.LANGUAGE_CODE)
 
 class PreferredLanguageMiddleware:
     def __init__(self, get_response):
@@ -68,7 +76,7 @@ def translate_text(text, source, target):
 
     request = Request('https://translation.googleapis.com/language/translate/v2', 
                       data=json.dumps({'q' : text, 'source' : source, 'target': target, 'format' : 'text'}).encode(),
-                      headers={'Content-Type': 'application/json', 'X-Goog-Api_Key': settings.TRANSLATION_API_KEY}
+                      headers={'Content-Type': 'application/json', 'X-Goog-Api-Key': settings.TRANSLATION_API_KEY}
                       )
     try:
         with urlopen(request, timeout=10) as response:

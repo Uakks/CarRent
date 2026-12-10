@@ -48,6 +48,16 @@ class CategoryAPITest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["results"][0]["name"], "Седан")
 
+    def test_jwt_requests_use_the_users_saved_language(self):
+        self.user.preferred_language = "kk"
+        self.user.save(update_fields=["preferred_language"])
+        response = self.client.get(
+            reverse("category-list"), HTTP_ACCEPT_LANGUAGE="ru", **jwt_headers(self.user)
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Content-Language"], "kk")
+        self.assertEqual(response.data["results"][0]["description"], "Қалалық көлік")
+
     def test_non_admin_cannot_create_category(self):
         response = self.client.post(
             reverse("category-list"),

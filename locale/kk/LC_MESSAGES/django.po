@@ -248,6 +248,10 @@ msgstr "Төлем сәтті орындалды."
 msgid "The amount must match the order total."
 msgstr "Сома тапсырыстың жалпы құнына сәйкес келуі керек."
 
+#: apps/payments/serializers.py apps/payments/views.py
+msgid "This order can no longer be paid."
+msgstr "Бұл тапсырысты енді төлеу мүмкін емес."
+
 #: apps/payments/views.py:100
 msgid "The currency must match the order currency."
 msgstr "Валюта тапсырыс валютасына сәйкес келуі керек."

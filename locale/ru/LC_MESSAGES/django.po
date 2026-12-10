@@ -248,6 +248,10 @@ msgstr "Платёж успешно проведён."
 msgid "The amount must match the order total."
 msgstr "Сумма должна совпадать с итоговой стоимостью заказа."
 
+#: apps/payments/serializers.py apps/payments/views.py
+msgid "This order can no longer be paid."
+msgstr "Этот заказ больше нельзя оплатить."
+
 #: apps/payments/views.py:100
 msgid "The currency must match the order currency."
 msgstr "Валюта должна совпадать с валютой заказа."

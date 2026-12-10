@@ -132,6 +132,43 @@ class PaymentAndRefundAPITest(TestCase):
         refund.refresh_from_db()
         self.assertEqual(refund.status, Refund.Status.CANCELLED)
 
+    def test_checkout_rejects_cancelled_and_elapsed_orders(self):
+        payment = Payment.objects.create(
+            order=self.order, amount=self.order.total_amount, currency=self.order.currency,
+        )
+        url = reverse("payment-pay", args=[payment.pk])
+        headers = jwt_headers(self.renter)
+        for state, expiry in (
+            (RentalOrder.Status.CANCELLED, None),
+            (RentalOrder.Status.PENDING, timezone.now() - timedelta(minutes=1)),
+            (RentalOrder.Status.CONFIRMED, None),
+        ):
+            with self.subTest(state=state):
+                RentalOrder.objects.filter(pk=self.order.pk).update(status=state, hold_expires_at=expiry)
+                self.assertEqual(self.client.post(url, **headers).status_code, 400)
+                payment.refresh_from_db()
+                self.order.refresh_from_db()
+                self.assertEqual(payment.status, Payment.Status.PENDING)
+                self.assertEqual(self.order.status, state)
+
+    def test_checkout_rolls_back_confirmation_when_payment_terms_mismatch(self):
+        payment = Payment.objects.create(order=self.order, amount=1, currency=self.order.currency)
+        response = self.client.post(reverse("payment-pay", args=[payment.pk]), **jwt_headers(self.renter))
+        self.assertEqual(response.status_code, 400)
+        payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(self.order.status, RentalOrder.Status.PENDING)
+
+    def test_payment_creation_requires_matching_amount_and_currency(self):
+        for payload in ({"amount": "1.00"}, {"currency": "USD"}):
+            with self.subTest(payload=payload):
+                response = self.client.post(reverse("payment-list"), {
+                    "order": str(self.order.pk), "amount": str(self.order.total_amount), **payload,
+                }, content_type="application/json", **jwt_headers(self.renter))
+                self.assertEqual(response.status_code, 400)
+        self.assertFalse(self.order.payments.exists())
+
     def test_stranger_cannot_pay_or_delete_someone_elses_payment(self):
         payment = Payment.objects.create(
             order=self.order, amount=Decimal("50000.00"), currency="KZT"

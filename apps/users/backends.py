@@ -1,6 +1,10 @@
 from django.contrib.auth.backends import ModelBackend
 
 
+def is_authenticatable_user(user):
+    return user is not None and user.is_active and user.deleted_at is None
+
+
 class ActiveUserBackend(ModelBackend):
     def user_can_authenticate(self, user):
-        return super().user_can_authenticate(user) and user.deleted_at is None
+        return is_authenticatable_user(user)

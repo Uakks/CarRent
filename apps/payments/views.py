@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request as DRFRequest
 from rest_framework.response import Response as DRFResponse
@@ -21,7 +22,6 @@ from apps.abstracts.decorators import (
 )
 from apps.abstracts.mixins import DRFResponseMixin
 from apps.abstracts.paginators import CustomCursorPagination
-from apps.orders.models import RentalOrder
 from apps.payments.models import Payment, Refund
 from apps.payments.permissions import IsPaymentOwnerOrAdmin, IsRefundOwnerOrAdmin
 from apps.payments.serializers import (
@@ -33,6 +33,7 @@ from apps.payments.serializers import (
     RefundCreateSerializer,
     RefundDetailSerializer,
     RefundListSerializer,
+    validate_payment_terms,
 )
 
 
@@ -110,21 +111,22 @@ class PaymentViewSet(DRFResponseMixin, ViewSet):
         payment: Payment = kwargs["object"]
         self.check_object_permissions(request, payment)
 
-        with transaction.atomic():
-            if not payment.mark_as_paid():
-                payment.refresh_from_db(fields=["status"])
-                detail = (
-                    gettext("Payment has already been completed.")
-                    if payment.is_paid
-                    else gettext("Only a pending payment can be completed.")
-                )
-                return DRFResponse(data={"detail": detail}, status=HTTP_400_BAD_REQUEST)
+        if payment.is_paid:
+            return DRFResponse(
+                data={"detail": gettext("Payment has already been completed.")},
+                status=HTTP_400_BAD_REQUEST,
+            )
 
-            RentalOrder.objects.filter(
-                pk=payment.order_id,
-                status=RentalOrder.Status.PENDING,
-                deleted_at__isnull=True,
-            ).update(status=RentalOrder.Status.CONFIRMED)
+        with transaction.atomic():
+            order = payment.order
+            if not order.mark_confirmed():
+                raise ValidationError({"order": gettext("This order can no longer be paid.")})
+
+            payment.refresh_from_db(from_queryset=Payment.objects.select_for_update())
+            order.refresh_from_db(fields=["total_amount", "currency"])
+            validate_payment_terms(order, payment.amount, payment.currency)
+            if not payment.mark_as_paid():
+                raise ValidationError({"detail": gettext("Only a pending payment can be completed.")})
 
         serializer = PaymentDetailSerializer(payment, context={"request": request})
         return DRFResponse(
