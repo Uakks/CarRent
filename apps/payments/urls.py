@@ -1,10 +1,13 @@
-from django.urls import path, include
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from .views import PaymentViewSet
 
-router = DefaultRouter()
-router.register(r'', PaymentViewSet, basename='payment')
+from apps.payments.views import PaymentViewSet, RefundViewSet
+
+
+router = DefaultRouter(trailing_slash=False)
+router.register(prefix="payments", viewset=PaymentViewSet, basename="payment")
+router.register(prefix="refunds", viewset=RefundViewSet, basename="refund")
 
 urlpatterns = [
-    path('',include(router.urls)),
+    path("v1/", include(router.urls)),
 ]

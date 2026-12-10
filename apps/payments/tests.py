@@ -1,111 +1,153 @@
 from datetime import timedelta
 from decimal import Decimal
-from uuid import UUID
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.cars.models import Brand, Car, CarModel, City
 from apps.categories.models import Category
 from apps.orders.models import RentalOrder
+from apps.payments.models import Payment, Refund
+from apps.payments.tasks import process_pending_refunds
 
-from .models import Payment
+
+User = get_user_model()
 
 
-class PaymentModelTest(TestCase):
+def jwt_headers(user) -> dict[str, str]:
+    token = str(RefreshToken.for_user(user).access_token)
+    return {"HTTP_AUTHORIZATION": f"JWT {token}"}
+
+
+class PaymentAndRefundAPITest(TestCase):
     @classmethod
     def setUpTestData(cls):
-        driver = get_user_model().objects.create_user(email="driver@example.test")
+        cls.renter = User.objects.create_user(
+            email="renter@example.test", password="Password123!"
+        )
+        cls.other_user = User.objects.create_user(
+            email="other@example.test", password="Password123!"
+        )
         brand = Brand.objects.create(name="Toyota")
         car = Car.objects.create(
-            owner=driver,
+            owner=cls.other_user,
             category=Category.objects.create(
                 slug="sedan", name_en="Sedan", name_ru="Седан", name_kk="Седан"
             ),
-            model=CarModel.objects.create(brand=brand, name="Corolla"),
+            model=CarModel.objects.create(brand=brand, name="Camry"),
             city=City.objects.create(
                 slug="almaty", name_en="Almaty", name_ru="Алматы", name_kk="Алматы"
             ),
-            year=2020,
-            color="black",
+            year=2022,
+            color="white",
             transmission="automatic",
             fuel_type="petrol",
             seats=5,
-            mileage_km=1000,
+            mileage_km=5000,
             price_per_day=Decimal("25000.00"),
             currency="KZT",
             pickup_address="Airport",
         )
         starts_at = timezone.now()
         cls.order = RentalOrder.objects.create(
-            renter=driver,
+            renter=cls.renter,
             car=car,
             starts_at=starts_at,
-            ends_at=starts_at + timedelta(days=1),
-            billable_days=1,
+            ends_at=starts_at + timedelta(days=2),
+            billable_days=2,
             price_per_day=car.price_per_day,
-            total_amount=car.price_per_day,
+            total_amount=Decimal("50000.00"),
             currency=car.currency,
             pickup_location=car.pickup_address,
         )
 
-    def test_payment_creation_and_pay_flow(self):
-        payment = Payment.objects.create(
-            order=self.order,
-            amount=Decimal("25000.00"),
-            currency=self.order.currency,
+    def test_owner_can_create_pay_and_refund(self):
+        headers = jwt_headers(self.renter)
+
+        create_resp = self.client.post(
+            reverse("payment-list"),
+            {"order": str(self.order.pk), "amount": "50000.00"},
+            content_type="application/json",
+            **headers,
         )
-        self.assertIsInstance(payment.pk, UUID)
-        self.assertEqual(payment.payment_id, payment.pk)
-        self.assertFalse(payment.is_paid)
-        self.assertIsNone(payment.paid_at)
+        self.assertEqual(create_resp.status_code, 201, create_resp.data)
+        payment_id = create_resp.data["id"]
 
-        self.assertTrue(payment.mark_as_paid())
-        self.assertFalse(payment.mark_as_paid())
-        payment.refresh_from_db()
-        self.assertTrue(payment.is_paid)
-        self.assertIsNotNone(payment.paid_at)
+        pay_resp = self.client.post(
+            reverse("payment-pay", args=[payment_id]), **headers
+        )
+        self.assertEqual(pay_resp.status_code, 200, pay_resp.data)
+        self.assertTrue(pay_resp.data["payment"]["is_paid"])
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, RentalOrder.Status.CONFIRMED)
 
-    def test_soft_delete(self):
+        second_pay = self.client.post(
+            reverse("payment-pay", args=[payment_id]), **headers
+        )
+        self.assertEqual(second_pay.status_code, 400)
+
+        refund_resp = self.client.post(
+            reverse("refund-list"),
+            {"payment": payment_id, "amount": "20000.00", "reason": "early_return"},
+            content_type="application/json",
+            **headers,
+        )
+        self.assertEqual(refund_resp.status_code, 201, refund_resp.data)
+
+        over_refund = self.client.post(
+            reverse("refund-list"),
+            {"payment": payment_id, "amount": "40000.00", "reason": "duplicate"},
+            content_type="application/json",
+            **headers,
+        )
+        self.assertEqual(over_refund.status_code, 400)
+
+        processed = process_pending_refunds()
+        self.assertEqual(processed, 1)
+        self.assertEqual(
+            Refund.objects.get(pk=refund_resp.data["id"]).status,
+            Refund.Status.SUCCEEDED,
+        )
+
+    def test_owner_can_cancel_pending_refund(self):
+        headers = jwt_headers(self.renter)
         payment = Payment.objects.create(
             order=self.order,
+            amount=Decimal("50000.00"),
+            currency="KZT",
+            status=Payment.Status.PAID,
+        )
+        refund = Refund.objects.create(
+            payment=payment,
             amount=Decimal("10000.00"),
-            currency=self.order.currency,
+            reason="changed_mind",
         )
-        payment.delete()
-        payment.refresh_from_db()
-
-        self.assertIsNotNone(payment.deleted_at)
-
-    def test_payment_api_accepts_total_price_and_uses_uuid(self):
-        create_url = reverse("payment-list")
-        response = self.client.post(
-            create_url,
-            {"order": "invalid-uuid", "total_price": "25000.00"},
-            content_type="application/json",
+        cancel_resp = self.client.post(
+            reverse("refund-cancel", args=[refund.pk]), **headers
         )
-        self.assertEqual(response.status_code, 400)
-        self.assertIn("order", response.data)
+        self.assertEqual(cancel_resp.status_code, 200)
+        refund.refresh_from_db()
+        self.assertEqual(refund.status, Refund.Status.CANCELLED)
 
-        response = self.client.post(
-            create_url,
-            {"order": str(self.order.pk), "total_price": "25000.00"},
-            content_type="application/json",
+    def test_stranger_cannot_pay_or_delete_someone_elses_payment(self):
+        payment = Payment.objects.create(
+            order=self.order, amount=Decimal("50000.00"), currency="KZT"
         )
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(response.data["order"], str(self.order.pk))
-        self.assertEqual(response.data["total_price"], response.data["amount"])
-        self.assertEqual(response.data["currency"], self.order.currency)
+        headers = jwt_headers(self.other_user)
 
-        payment_id = UUID(response.data["payment_id"])
-        self.assertEqual(Payment.objects.get(pk=payment_id).order_id, self.order.pk)
-        pay_url = reverse("payment-pay", args=[payment_id])
-        response = self.client.post(pay_url)
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertTrue(response.data["payment"]["is_paid"])
+        pay_resp = self.client.post(
+            reverse("payment-pay", args=[payment.pk]), **headers
+        )
+        self.assertEqual(pay_resp.status_code, 403)
 
-        response = self.client.post(pay_url)
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data["detail"], "Payment has already been completed.")
+        del_resp = self.client.delete(
+            reverse("payment-detail", args=[payment.pk]), **headers
+        )
+        self.assertEqual(del_resp.status_code, 403)
+
+    def test_unauthenticated_access_is_rejected(self):
+        response = self.client.get(reverse("payment-list"))
+        self.assertEqual(response.status_code, 401)
