@@ -196,7 +196,7 @@ class AvailabilityBlockUpdateSerializer(AvailabilityBlockCreateSerializer):
 
 class CarRecordFiltersSerializer(Serializer):
     """
-    Serializer for validating the ?car= query parameter of photos and blocks lists.
+    Validate an optional car UUID on collection endpoints.
     """
 
     car = UUIDField(required=False)

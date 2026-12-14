@@ -173,6 +173,8 @@ class MatchingPreferenceAPITests(APITestCase):
         self.assertEqual(list_resp.data["pages"], 1)
         self.assertEqual(list_resp.data["page"], 1)
         self.assertEqual(len(list_resp.data["results"]), 1)
+        filtered = self.client.get(self.list_url, {"name": "Astana"})
+        self.assertEqual(filtered.data["count"], 0)
 
         detail_url = f"{self.list_url}/{pref_id}"
         detail_resp = self.client.get(detail_url)
@@ -298,7 +300,7 @@ class MatchingPreferenceAPITests(APITestCase):
         now = timezone.now()
         starts_at = now + timedelta(days=1)
         ends_at = now + timedelta(days=3)
-        RentalOrder.objects.create(
+        order = RentalOrder.objects.create(
             renter=self.other_user,
             car=self.car_other_city,
             starts_at=starts_at,
@@ -318,6 +320,17 @@ class MatchingPreferenceAPITests(APITestCase):
         )
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(resp.data["count"], 0)
+
+        order.status = RentalOrder.Status.PENDING
+        order.hold_expires_at = now - timedelta(minutes=1)
+        order.save(update_fields=["status", "hold_expires_at"])
+        cache.clear()
+        resp = self.client.get(
+            f"{self.list_url}/{pref.pk}/matches",
+            {"starts_at": starts_at.isoformat(), "ends_at": ends_at.isoformat()},
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.data["count"], 1)
 
     def test_adhoc_search_and_localization(self):
         self.client.force_authenticate(user=self.ru_user)

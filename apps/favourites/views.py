@@ -1,6 +1,7 @@
 # Python modules
 from functools import partial
 from typing import Any
+from uuid import UUID
 
 # Django modules
 from django.db import (
@@ -32,6 +33,7 @@ from apps.abstracts.decorators import (
 from apps.abstracts.mixins import DRFResponseMixin
 from apps.abstracts.paginators import CustomPageNumberPagination
 from apps.cars.models import Car
+from apps.cars.serializers.media import CarRecordFiltersSerializer
 from apps.cars.services import currently_available_cars
 from apps.favourites.models import Favourite
 from apps.favourites.permissions import IsFavouriteOwner
@@ -61,13 +63,18 @@ class FavouriteViewSet(DRFResponseMixin, ViewSet):
     # ----------------------------------------------
     # Helpers
     #
-    def __get_user_favourites(self, request: DRFRequest) -> QuerySet[Favourite]:
+    def __get_user_favourites(
+        self, request: DRFRequest, car: UUID | None = None
+    ) -> QuerySet[Favourite]:
         """Get not deleted favourites of the current user with not deleted cars."""
-        return self.queryset.filter(
+        queryset = self.queryset.filter(
             user=request.user,
             deleted_at__isnull=True,
             car__deleted_at__isnull=True,
         ).order_by("-created_at", "id")
+        if car is not None:
+            queryset = queryset.filter(car_id=car)
+        return queryset
 
     def __queue_availability_refresh(self, favourite: Favourite) -> None:
         """Refresh availability snapshot in Celery after the transaction commits."""
@@ -95,6 +102,7 @@ class FavouriteViewSet(DRFResponseMixin, ViewSet):
     # ----------------------------------------------
     # CRUD
     #
+    @validate_serializer_data(serializer_class=CarRecordFiltersSerializer)
     def list(
         self,
         request: DRFRequest,
@@ -118,7 +126,9 @@ class FavouriteViewSet(DRFResponseMixin, ViewSet):
         """
         return self.get_drf_response(
             request=request,
-            data=self.__get_user_favourites(request),
+            data=self.__get_user_favourites(
+                request, kwargs["validated_data"].get("car")
+            ),
             serializer_class=FavouriteListSerializer,
             many=True,
             paginator=CustomPageNumberPagination(),
@@ -298,6 +308,7 @@ class FavouriteViewSet(DRFResponseMixin, ViewSet):
         url_path="available",
         url_name="available",
     )
+    @validate_serializer_data(serializer_class=CarRecordFiltersSerializer)
     def available(
         self,
         request: DRFRequest,
@@ -319,7 +330,10 @@ class FavouriteViewSet(DRFResponseMixin, ViewSet):
             DRFResponse
                 A paginated list of favourites.
         """
-        available_favourites: QuerySet[Favourite] = self.__get_user_favourites(request).filter(
+        favourites = self.__get_user_favourites(
+            request, kwargs["validated_data"].get("car")
+        )
+        available_favourites = favourites.filter(
             car__in=currently_available_cars(Car.objects.all()),
         )
         return self.get_drf_response(

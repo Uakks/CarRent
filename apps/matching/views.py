@@ -1,14 +1,17 @@
 import uuid
 
 from django.db import transaction
+from django.db.models import QuerySet
 from django.utils import translation
 from django.utils.translation import gettext as _
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.abstracts.rate_limits import rate_limit
+from apps.cars.models import Car
 
 from .caches import (
     MATCHES_RESULT_TTL,
@@ -28,6 +31,7 @@ from .serializers import (
     MatchingDateRangeQuerySerializer,
     MatchingPreferenceCreateSerializer,
     MatchingPreferenceDetailSerializer,
+    MatchingPreferenceListFiltersSerializer,
     MatchingPreferenceListSerializer,
     MatchingPreferenceUpdateSerializer,
     MatchingSearchQuerySerializer,
@@ -37,7 +41,7 @@ from .tasks import refresh_single_preference_matches
 
 
 class MatchingPreferenceViewSet(viewsets.ViewSet):
-    """Pure DRF ViewSet for managing saved matching preferences and finding matching cars."""
+    """Manage saved matching preferences and find matching cars."""
 
     permission_classes = (IsMatchingPreferenceOwner,)
     pagination_class = MatchingPageNumberPagination
@@ -45,12 +49,14 @@ class MatchingPreferenceViewSet(viewsets.ViewSet):
         r"[0-9a-fA-F]{32}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
     )
 
-    def _base_queryset(self):
+    def _base_queryset(self) -> QuerySet[MatchingPreference]:
         return MatchingPreference.objects.select_related(
-            "user", "city", "category", "brand"
+            "city", "category", "brand"
         ).filter(deleted_at__isnull=True)
 
-    def _get_object(self, request, pk):
+    def _get_object(
+        self, request: Request, pk: uuid.UUID | str | None
+    ) -> MatchingPreference:
         try:
             pref_uuid = uuid.UUID(str(pk))
         except (ValueError, TypeError) as exc:
@@ -63,20 +69,27 @@ class MatchingPreferenceViewSet(viewsets.ViewSet):
         self.check_object_permissions(request, preference)
         return preference
 
-    def _paginate_queryset(self, queryset, request):
+    def _paginate_queryset(
+        self, queryset: QuerySet[Car] | QuerySet[MatchingPreference], request: Request
+    ) -> tuple[
+        MatchingPageNumberPagination, list[Car] | list[MatchingPreference] | None
+    ]:
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(queryset, request, view=self)
         return paginator, page
 
     @rate_limit(scope="user_or_ip", requests=120)
-    def list(self, request):
+    def list(self, request: Request) -> Response:
+        filters = MatchingPreferenceListFiltersSerializer(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        name = filters.validated_data.get("name")
         lang = translation.get_language() or "en"
         page_num = request.query_params.get("page", "1")
         page_size = request.query_params.get(
             "page_size", str(self.pagination_class.page_size)
         )
         cache_key = None
-        if not request.user.is_superuser:
+        if not request.user.is_superuser and not name:
             cache_key = user_preferences_list_key(
                 request.user.pk, lang, page_num, page_size
             )
@@ -87,6 +100,8 @@ class MatchingPreferenceViewSet(viewsets.ViewSet):
         queryset = self._base_queryset().order_by("-updated_at", "id")
         if not request.user.is_superuser:
             queryset = queryset.filter(user=request.user)
+        if name:
+            queryset = queryset.filter(name__icontains=name)
 
         paginator, page = self._paginate_queryset(queryset, request)
         serializer = MatchingPreferenceListSerializer(
@@ -98,7 +113,7 @@ class MatchingPreferenceViewSet(viewsets.ViewSet):
         return response
 
     @rate_limit(scope="user_or_ip", requests=30)
-    def create(self, request):
+    def create(self, request: Request) -> Response:
         serializer = MatchingPreferenceCreateSerializer(
             data=request.data, context={"request": request}
         )
@@ -119,7 +134,7 @@ class MatchingPreferenceViewSet(viewsets.ViewSet):
         return Response(output.data, status=status.HTTP_201_CREATED)
 
     @rate_limit(scope="user_or_ip", requests=120)
-    def retrieve(self, request, pk=None):
+    def retrieve(self, request: Request, pk: uuid.UUID | str | None = None) -> Response:
         preference = self._get_object(request, pk)
         serializer = MatchingPreferenceDetailSerializer(
             preference, context={"request": request}
@@ -127,14 +142,18 @@ class MatchingPreferenceViewSet(viewsets.ViewSet):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @rate_limit(scope="user_or_ip", requests=30)
-    def update(self, request, pk=None):
+    def update(self, request: Request, pk: uuid.UUID | str | None = None) -> Response:
         return self._save_update(request, pk, partial=False)
 
     @rate_limit(scope="user_or_ip", requests=30)
-    def partial_update(self, request, pk=None):
+    def partial_update(
+        self, request: Request, pk: uuid.UUID | str | None = None
+    ) -> Response:
         return self._save_update(request, pk, partial=True)
 
-    def _save_update(self, request, pk, *, partial: bool):
+    def _save_update(
+        self, request: Request, pk: uuid.UUID | str | None, *, partial: bool
+    ) -> Response:
         preference = self._get_object(request, pk)
         serializer = MatchingPreferenceUpdateSerializer(
             preference,
@@ -160,7 +179,7 @@ class MatchingPreferenceViewSet(viewsets.ViewSet):
         return Response(output.data, status=status.HTTP_200_OK)
 
     @rate_limit(scope="user_or_ip", requests=30)
-    def destroy(self, request, pk=None):
+    def destroy(self, request: Request, pk: uuid.UUID | str | None = None) -> Response:
         preference = self._get_object(request, pk)
         user_id = preference.user_id
         pref_id = preference.pk
@@ -171,7 +190,7 @@ class MatchingPreferenceViewSet(viewsets.ViewSet):
 
     @action(detail=True, methods=["get"], url_path="matches")
     @rate_limit(scope="user_or_ip", requests=60)
-    def matches(self, request, pk=None):
+    def matches(self, request: Request, pk: uuid.UUID | str | None = None) -> Response:
         """Return paginated list of cars matching this saved preference."""
         preference = self._get_object(request, pk)
         query_serializer = MatchingDateRangeQuerySerializer(data=request.query_params)
@@ -207,7 +226,7 @@ class MatchingPreferenceViewSet(viewsets.ViewSet):
 
     @action(detail=True, methods=["post"], url_path="refresh")
     @rate_limit(scope="user_or_ip", requests=20)
-    def refresh(self, request, pk=None):
+    def refresh(self, request: Request, pk: uuid.UUID | str | None = None) -> Response:
         """Trigger a background refresh of cached matches for this preference."""
         preference = self._get_object(request, pk)
         invalidate_preference_matches_cache(preference.pk)
@@ -222,7 +241,7 @@ class MatchingPreferenceViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=["get"], url_path="search")
     @rate_limit(scope="user_or_ip", requests=60)
-    def search(self, request):
+    def search(self, request: Request) -> Response:
         """Ad-hoc car matching by query parameters without saving a preference."""
         query_serializer = MatchingSearchQuerySerializer(data=request.query_params)
         query_serializer.is_valid(raise_exception=True)

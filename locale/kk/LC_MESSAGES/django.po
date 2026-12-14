@@ -398,3 +398,183 @@ msgstr "Бұл қалада көліктер бар."
 #: apps/favourites/views.py
 msgid "Availability refresh queued."
 msgstr "Қолжетімділікті жаңарту кезекке қойылды."
+
+msgid "Archive selected records"
+msgstr "Таңдалған жазбаларды мұрағаттау"
+
+msgid "Archived"
+msgstr "Мұрағатта"
+
+msgid "Both starts_at and ends_at must be provided together."
+msgstr "starts_at және ends_at өрістерін бірге көрсетіңіз."
+
+msgid "Cannot change the order from \"%(old)s\" to \"%(new)s\"."
+msgstr "Тапсырыс күйін «%(old)s» күйінен «%(new)s» күйіне ауыстыру мүмкін емес."
+
+msgid "CarRent administration"
+msgstr "CarRent басқару тақтасы"
+
+msgid "CarRent user"
+msgstr "CarRent пайдаланушысы"
+
+msgid "Deleted"
+msgstr "Жойылған"
+
+msgid "End date must be after start date."
+msgstr "Аяқталу күні басталу күнінен кейін болуы керек."
+
+msgid "Enter a realistic minimum production year."
+msgstr "Шығарылған ең ерте жылды дұрыс көрсетіңіз."
+
+msgid "Match refresh has been scheduled."
+msgstr "Іздеу нәтижелерін жаңарту жоспарланды."
+
+msgid "Matching preference not found."
+msgstr "Іздеу параметрлері табылмады."
+
+msgid "Maximum daily price must be greater than or equal to minimum daily price."
+msgstr "Ең жоғары тәуліктік баға ең төмен бағадан кем болмауы керек."
+
+msgid "Minimum seats must be between 1 and %(max)s."
+msgstr "Орындардың ең аз саны 1 мен %(max)s аралығында болуы керек."
+
+msgid "Minimum seats must be between 1 and 50."
+msgstr "Орындардың ең аз саны 1 мен 50 аралығында болуы керек."
+
+msgid "Minimum year must be between %(min)s and %(max)s."
+msgstr "Шығарылған ең ерте жыл %(min)s мен %(max)s аралығында болуы керек."
+
+msgid "Only a paid payment can be refunded."
+msgstr "Тек төленген төлемді қайтаруға болады."
+
+msgid "Only a pending payment can be completed."
+msgstr "Тек күтіліп тұрған төлемді аяқтауға болады."
+
+msgid "Only a pending refund can be cancelled."
+msgstr "Тек күтіліп тұрған қайтарымды болдырмауға болады."
+
+msgid "Only administrators can modify categories."
+msgstr "Санаттарды тек әкімшілер өзгерте алады."
+
+msgid "Only completed orders can be reviewed."
+msgstr "Пікірді тек аяқталған тапсырысқа қалдыруға болады."
+
+msgid "Order"
+msgstr "Тапсырыс"
+
+msgid "Order was not found."
+msgstr "Тапсырыс табылмады."
+
+msgid "Paid payments cannot be deleted."
+msgstr "Төленген төлемдерді жою мүмкін емес."
+
+msgid "Payment was not found."
+msgstr "Төлем табылмады."
+
+msgid "Permission denied! You do not own this payment."
+msgstr "Рұқсат берілмеді. Бұл төлем басқа пайдаланушыға тиесілі."
+
+msgid "Permission denied! You do not own this refund."
+msgstr "Рұқсат берілмеді. Бұл қайтарым басқа пайдаланушыға тиесілі."
+
+msgid "Permission denied! You don't own this car."
+msgstr "Рұқсат берілмеді. Бұл көлік басқа пайдаланушыға тиесілі."
+
+msgid "Permission denied! You can only manage records of your own cars."
+msgstr "Тек өз көліктеріңіздің жазбаларын басқара аласыз."
+
+msgid "Permission denied! Only staff can change the catalogue."
+msgstr "Каталогты тек қызметкерлер өзгерте алады."
+
+msgid "Permission denied! This favourite belongs to another user."
+msgstr "Бұл таңдаулы жазба басқа пайдаланушыға тиесілі."
+
+msgid "Preference name cannot be blank."
+msgstr "Іздеу параметрлерінің атауын енгізіңіз."
+
+msgid "Preference name cannot be empty."
+msgstr "Іздеу параметрлерінің атауын енгізіңіз."
+
+msgid "Rate limiting is temporarily unavailable"
+msgstr "Сұрау жиілігін шектеу уақытша қолжетімсіз"
+
+msgid "Refund amount exceeds the remaining refundable balance."
+msgstr "Қайтарым сомасы қайтаруға болатын қалдықтан асып тұр."
+
+msgid "Restore selected records"
+msgstr "Таңдалған жазбаларды қалпына келтіру"
+
+msgid "Review"
+msgstr "Пікір"
+
+msgid "Sign-in codes are temporarily unavailable."
+msgstr "Кіру кодтары уақытша қолжетімсіз."
+
+msgid "Slug cannot be empty."
+msgstr "URL идентификаторын көрсетіңіз."
+
+msgid "Status"
+msgstr "Күйі"
+
+msgid "The car is not available for the selected dates."
+msgstr "Көлік таңдалған күндерде қолжетімсіз."
+
+msgid "The rental cannot start in the past."
+msgstr "Жалдаудың басталу күні өтіп кеткен."
+
+msgid "The sign-in code is invalid or has expired."
+msgstr "Кіру коды жарамсыз немесе оның мерзімі аяқталған."
+
+msgid "This order has already been reviewed."
+msgstr "Бұл тапсырысқа пікір қалдырылған."
+
+msgid "Too many requests."
+msgstr "Сұраулар тым көп."
+
+msgid "Unarchived"
+msgstr "Мұрағатталмаған"
+
+msgid "Unknown status."
+msgstr "Белгісіз күй."
+
+msgid "User is inactive"
+msgstr "Пайдаланушы белсенді емес"
+
+msgid "You already have a matching preference with this name."
+msgstr "Осындай атауы бар іздеу параметрлері бұрын сақталған."
+
+msgid "You can only create payments for your own orders."
+msgstr "Тек өз тапсырыстарыңыз үшін төлем жасай аласыз."
+
+msgid "You can only request refunds for your own payments."
+msgstr "Тек өз төлемдеріңіз үшін қайтарым сұрай аласыз."
+
+msgid "You can only review your own orders."
+msgstr "Тек өз тапсырыстарыңызға пікір қалдыра аласыз."
+
+msgid "You cannot rent your own car."
+msgstr "Өз көлігіңізді жалға ала алмайсыз."
+
+msgid "Your CarRent sign-in code"
+msgstr "CarRent жүйесіне кіру коды"
+
+msgid "Your sign-in code is %(code)s. It expires in five minutes."
+msgstr "Кіру кодыңыз: %(code)s. Код бес минут жарамды."
+
+#, python-format
+msgid "Archived %(count)d record."
+msgid_plural "Archived %(count)d records."
+msgstr[0] "%(count)d жазба мұрағатталды."
+msgstr[1] "%(count)d жазба мұрағатталды."
+
+#, python-format
+msgid "Restored %(count)d record."
+msgid_plural "Restored %(count)d records."
+msgstr[0] "%(count)d жазба қалпына келтірілді."
+msgstr[1] "%(count)d жазба қалпына келтірілді."
+
+#, python-format
+msgid "A rental cannot be longer than %(days)d day."
+msgid_plural "A rental cannot be longer than %(days)d days."
+msgstr[0] "Жалдау мерзімі %(days)d күннен аспауы керек."
+msgstr[1] "Жалдау мерзімі %(days)d күннен аспауы керек."

@@ -6,11 +6,11 @@ Backend service for a car rental platform built with **Django** and **Django RES
 
 ## Core Course Requirements
 
-This project strictly enforces the following instructor requirements:
+The API follows these course conventions:
 
-1. **Pure ViewSets Only (No `APIView`):** All project endpoints are built exclusively with DRF `ViewSet` classes (`ViewSet` + `DRFResponseMixin` + `@action`) registered via routers — no `APIView` classes are used for project endpoints.
+1. **ViewSets:** Project routes use DRF ViewSets and router registration. SimpleJWT provides the standard token endpoints.
 2. **Owner Permissions:** Object-level `Owner` permission classes (`IsUserOwner`, `IsPaymentOwner`, `IsRefundOwner`, `IsReviewOwner`, etc.) ensure users can only view/modify/delete resources they own, enforced via `self.check_object_permissions(request, obj)`.
-3. **RESTful Versioned Endpoints:** Every resource exposes clean, versioned REST endpoints (`/api/<app>/v1/...`) for CRUD operations and custom `@action` routes.
+3. **Versioned resource endpoints:** Domain resources use `/api/<app>/v1/` routes where configured. Accounts and tokens use their existing `/api/users/` and `/api/token/` paths.
 4. **Languages (English Default):** Multilingual support for `en`, `ru`, and `kk` with **English (`LANGUAGE_CODE = "en"`)** as the default language across the API, user profiles, and admin panel.
 
 ---
@@ -40,7 +40,7 @@ Settings are structured in layers:
 ```
 - `CarRent/conf.py` — secrets and environment variables from `.env` plus third-party library config (`REST_FRAMEWORK`, `SIMPLE_JWT`).
 - `CarRent/base.py` — shared Django settings (`DJANGO_AND_THIRD_PARTY_APPS + PROJECT_APPS`, Redis, Celery, i18n).
-- `manage.py`, `wsgi.py`, `asgi.py`, and `celery.py` select the active environment via `CRM_ENV_ID` (`assert ENV_ID`).
+- `manage.py`, `wsgi.py`, `asgi.py`, and `celery.py` select the active environment via `CRM_ENV_ID`.
 - All domain apps live under `apps/` and are registered using full config paths (`apps.<app>.apps.<App>Config`).
 - The admin panel URL is hidden via `CRM_ADMIN_URL` (must end with `/`) and wrapped in `i18n_patterns`.
 
@@ -48,14 +48,14 @@ Settings are structured in layers:
 - Abstract base models in `apps/abstracts/models.py`: `TimestampedModel` / `UUIDModel` (`created_at`, `updated_at`, `deleted_at`, soft delete in `delete()`).
 - Field length and precision constants are declared at the model class level (`TITLE_MAX_LEN`, `AMOUNT_MAX_DIGITS`, etc.).
 - Monetary fields always use `DecimalField` (never `FloatField`).
-- Foreign keys use `on_delete=PROTECT`; multiple FKs to the same model always define explicit `related_name`.
+- Foreign keys define explicit deletion behavior and reverse relation names.
 - Enums use `TextChoices`; database-level rules are enforced via `Meta.constraints` (`UniqueConstraint`, including conditional `condition=Q(deleted_at__isnull=True)`, `CheckConstraint`) and `Meta.indexes`.
 - Custom user model `CustomUser` (`AbstractBaseUser` + `PermissionsMixin` + `UUIDModel`): email-based login (`USERNAME_FIELD = "email"`), `CustomUserManager`; referenced across apps via `settings.AUTH_USER_MODEL` / `get_user_model()`.
 - Every model implements `__str__()`.
 
 ### 3. Admin Panel (Lecture 5)
 - Registered with `@register(...)`, configured with `list_display`, `list_display_links`, `list_filter`, `search_fields`, `list_per_page`, `fieldsets`, `readonly_fields`, `get_readonly_fields()`, `filter_horizontal`, and `inlines` (`TabularInline`).
-- Reusable `IsDeletedListFilter(SimpleListFilter)` in `apps/abstracts/filters.py` for all soft-deletable models.
+- Reusable `ArchivedFilter` and archive/restore actions in `apps/abstracts/admin.py`.
 - Custom `ModelForm` classes (`forms.py`) with `clean_<field>()` and `clean()` validation.
 - HTML rendering in admin columns uses `format_html()` exclusively (never `mark_safe()` with user-supplied data).
 - Bulk hard-deletion via `"Delete selected"` is disabled for soft-deletable models; custom bulk actions use `@action(description=gettext_lazy(...), permissions=("change",))` with `ngettext`.
@@ -65,7 +65,6 @@ Settings are structured in layers:
 - Bulk data generation avoids queries inside loops: preload existing unique keys into a `set`, hash passwords once with `make_password()`, and insert via `bulk_create(batch_size=500)`.
 
 ### 5. REST API, Pure ViewSets, Mixins, Decorators, JWT & Owner Permissions (Lectures 9–10)
-- **Pure ViewSets only (no `APIView`):** All project endpoints are implemented strictly as DRF `ViewSet` classes (`ViewSet` + `DRFResponseMixin`) with custom routes via `@action` — `APIView` is not used for project views.
 - Dedicated serializers per action: `BaseSerializer` → `ListSerializer`, `DetailSerializer`, `CreateSerializer` (`write_only=True` password + `validate_password`), `UpdateSerializer`.
 - `DRFResponseMixin` (`apps/abstracts/mixins.py`) + decorators in `apps/abstracts/decorators.py`:
   - `@find_queryset_object_by_query_pk` — object lookup with consistent `400`/`404` responses.
@@ -79,15 +78,15 @@ Settings are structured in layers:
 ### 6. Redis: Cache, Rate Limiting & Pub/Sub (Lecture 11)
 - Caching via `django-redis` (`CACHES["default"]`), colon-separated cache keys (including page, language, and filters), `if data is None:` checks, and cache invalidation (`cache.delete` / `cache.delete_pattern`) on create, update, and delete.
 - Rate limiting via `django-ratelimit` and `@throttle(rate="5/m", key="user_or_ip")` returning `429 Too Many Requests` with the `Retry-After` header and `retry_after` payload field.
-- **Redis Pub/Sub** (`get_redis_connection("default").publish(...)` + subscriber management command) for real-time events (registrations, orders, payments).
+- **Redis Pub/Sub** publishes rental and matching events. **Redis OTP** stores expiring sign-in challenges and consumes verified codes atomically.
 
 ### 7. Celery: Background Tasks, Periodic Schedules & Workflows (Lecture 12)
-- Configured in `CarRent/celery.py` and imported in `CarRent/__init__.py`; Redis serves as both broker and result backend with JSON serialization.
+- Configured in `CarRent/celery.py` and imported in `CarRent/__init__.py`; Redis serves as the broker and tasks ignore results.
 - Tasks are defined with `@shared_task(name=...)` in `apps/<app>/tasks.py` and receive **IDs only** (never model instances).
 - Tasks triggered inside database transactions use `transaction.on_commit(lambda: task.delay(...))`.
-- Fault tolerance: `autoretry_for` + `retry_backoff` + `max_retries`, or manual `bind=True` retries with `self.retry(countdown=...)` and fallbacks (Redis dead-letter list / `LoggedTask` base class with `on_failure`).
+- Tasks that call external services can retry using Celery backoff or `self.retry(...)`.
 - Periodic tasks run via **Celery Beat** (`crontab(...)`); run strictly **one** beat instance and keep `celerybeat-schedule*` in `.gitignore`.
-- Multi-step workflows use `chain`, `group`, `chord`, and `.on_error(...)` errbacks.
+- Pending review translations use a Celery `group`.
 
 ### 8. Pagination & Internationalization (Lecture 13)
 - Three paginators in `apps/abstracts/paginators.py` (always paired with explicit `order_by()` and `max_page_size`):
@@ -95,9 +94,9 @@ Settings are structured in layers:
   - `CustomLimitOffsetPagination` (`?limit=10&offset=20`) — for offset-based tables.
   - `CustomCursorPagination` (`?cursor=...`, `ordering = "-id"` / `"-created_at"`) — for feeds, payment history, and reviews (single SQL query, no `OFFSET` or `COUNT(*)`).
 - Supported languages: **`en` (English — default, `LANGUAGE_CODE = "en"`)**, `ru` (Russian), and `kk` (Kazakh — code is **`kk`**, not `kz`).
-- Language resolution order for API requests: user profile `preferred_language` (defaults to `"en"`, cached in Redis for 24h via `PreferredLanguageCacheAccessor`, activated by `UserLanguageMiddleware` right after `LocaleMiddleware`) → `Accept-Language` header → `LANGUAGE_CODE = "en"`.
-- Use `gettext(...)` inside methods, `gettext_lazy(...)` in class bodies/constants, `%(name)s` placeholders (never f-strings inside `gettext`), `ngettext(...)` for pluralization (4 forms for `ru`, 2 for `kk`), and `with translation.override(user.preferred_language):` in Celery tasks.
-- Commit `.po` files to Git; add `*.mo` to `.gitignore`.
+- API language uses the Redis-cached profile preference for signed-in users, then Django's request language negotiation. English is the fallback. The translated admin routes honor their URL language prefix.
+- Use `gettext`, `gettext_lazy`, and `ngettext` for user-facing messages. Email tasks use the recipient's profile language.
+- Keep the `.po` and compiled `.mo` files together so translations load immediately.
 
 ---
 
@@ -116,8 +115,8 @@ CarRent/
 │       ├── prod.py             # DEBUG=False, PostgreSQL
 │       └── test.py             # LocMemCache, eager Celery
 ├── apps/
-│   ├── abstracts/              # models.py, mixins.py, decorators.py, paginators.py, filters.py, localization.py, rate_limits.py
-│   ├── users/                  # CustomUser, JWT login/register, caches.py, middlewares.py, permissions.py, tasks.py, management/commands/
+│   ├── abstracts/              # Models, admin helpers, API utilities, locale and throttling
+│   ├── users/                  # CustomUser, JWT, Redis OTP, permissions and tasks
 │   ├── categories/             # Category (en/ru/kk)
 │   ├── cars/                   # Brand, CarModel, City, Car, CarPhoto, AvailabilityBlock
 │   ├── orders/                 # RentalOrder
@@ -134,6 +133,29 @@ CarRent/
 ---
 
 ## Domain Model (14 Entities)
+
+```mermaid
+erDiagram
+    BRAND ||--o{ CAR_MODEL : makes
+    CAR_MODEL ||--o{ CAR : identifies
+    CITY ||--o{ CAR : locates
+    CATEGORY ||--o{ CAR : classifies
+    CUSTOM_USER ||--o{ CAR : owns
+    CAR ||--o{ CAR_PHOTO : displays
+    CAR ||--o{ AVAILABILITY_BLOCK : has
+    CAR ||--o{ RENTAL_ORDER : booked_in
+    CUSTOM_USER ||--o{ RENTAL_ORDER : places
+    RENTAL_ORDER ||--o{ PAYMENT : receives
+    PAYMENT ||--o{ REFUND : receives
+    RENTAL_ORDER ||--o| REVIEW : receives
+    CUSTOM_USER ||--o{ FAVOURITE : saves
+    CAR ||--o{ FAVOURITE : appears_in
+    CUSTOM_USER ||--o{ MATCHING_PREFERENCE : saves
+    BRAND o|--o{ MATCHING_PREFERENCE : filters
+    CATEGORY o|--o{ MATCHING_PREFERENCE : filters
+    CITY o|--o{ MATCHING_PREFERENCE : filters
+    CUSTOM_USER }o--o{ DJANGO_AUTH_GROUP : belongs_to
+```
 
 | App | Models | Description |
 |---|---|---|
@@ -155,7 +177,8 @@ Authenticated requests must include `Authorization: JWT <access_token>` (unauthe
 | Group | Prefix | Endpoints & Pagination |
 |---|---|---|
 | **JWT Auth** | `/api/token/` | `POST /api/token/`, `POST /api/token/refresh/`, `POST /api/token/verify/` |
-| **Users** | `/api/users/v1/` | `POST /users/register`, `POST /users/login` (`@throttle("5/m")`), `GET/PATCH /users/me`, CRUD `/users/{id}` (`PageNumber`) |
+| **Users** | `/api/users/` | `POST /api/users/` to register, `GET/PATCH me/`, paginated admin list and user detail |
+| **Email OTP** | `/api/users/otp/` | `POST request/` with `email`, then `POST verify/` with `email` and `code`. Returns the JWT pair on verification. |
 | **Catalog** | `/api/cars/v1/`, `/api/categories/v1/` | Car & category listings with filtering, caching, and `PageNumber` |
 | **Orders** | `/api/orders/v1/` | Create rental booking (`RentalOrder`), list own orders (`PageNumber`), status transitions |
 | **Payments** | `/api/payments/v1/` | `GET/POST /payments` (`Cursor`), `GET /payments/{id}`, `POST /payments/{id}/pay` (atomically marks paid & updates order) |
@@ -187,10 +210,6 @@ CRM_ENV_ID=local
 CRM_ADMIN_URL=custom_admin/
 
 # Redis & Celery
-CRM_REDIS_HOST=127.0.0.1
-CRM_REDIS_PORT=6379
-CRM_REDIS_DB=1
-REDIS_URL=redis://127.0.0.1:6379/1
 CRM_REDIS_CACHE_URL=redis://127.0.0.1:6379/1
 CRM_CELERY_BROKER_URL=redis://127.0.0.1:6379/0
 
@@ -201,6 +220,10 @@ CRM_TRANSLATION_API_KEY=
 CRM_EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 CRM_FROM_EMAIL=CarRent <noreply@carrent.local>
 ```
+
+The `prod` environment uses PostgreSQL 15 or newer and SMTP. Set `CRM_ALLOWED_HOSTS`,
+`CRM_POSTGRES_DB`, `CRM_POSTGRES_USER`, `CRM_POSTGRES_PASSWORD`,
+`CRM_POSTGRES_HOST`, `CRM_POSTGRES_PORT`, and your SMTP settings.
 
 ### 3. Start Redis (Docker)
 
@@ -216,7 +239,12 @@ docker compose exec redis redis-cli ping   # PONG
 python manage.py migrate
 python manage.py compilemessages --ignore=.venv
 python manage.py createsuperuser
+python manage.py seed_demo
 ```
+
+`seed_demo` creates a connected example across all 14 domain models. Run
+`python manage.py changepassword demo-renter@carrent.example` to enable password
+login for the demo renter.
 
 ### 5. Run Services (3 Terminals)
 
@@ -232,7 +260,7 @@ celery -A CarRent beat --loglevel=info
 ```
 
 Admin panel with language prefix in the URL:
-- `http://127.0.0.1:8000/en/custom_admin/`
+- `http://127.0.0.1:8000/custom_admin/` (English)
 - `http://127.0.0.1:8000/ru/custom_admin/`
 - `http://127.0.0.1:8000/kk/custom_admin/`
 
@@ -246,6 +274,9 @@ python manage.py test --settings=CarRent.env.test
 
 # Run tests for specific apps
 python manage.py test apps.payments apps.reviews --settings=CarRent.env.test
+
+# Check Python style and function annotations
+ruff check
 
 # Extract and compile translation files (requires GNU gettext)
 python manage.py makemessages -l ru -l kk --ignore=.venv

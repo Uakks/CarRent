@@ -120,6 +120,10 @@ class FavouriteAPITests(APITestCase):
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 1)
+        filtered = self.client.get(self.list_url, {"car": str(self.second_car.pk)})
+        self.assertEqual(filtered.data["count"], 0)
+        invalid = self.client.get(self.list_url, {"car": "invalid"})
+        self.assertEqual(invalid.status_code, 400)
 
         self.client.force_authenticate(self.other_user)
         self.assertEqual(self.client.get(self.list_url).data["count"], 0)
@@ -129,7 +133,9 @@ class FavouriteAPITests(APITestCase):
         self.assertEqual(self.add(self.car).status_code, 201)
         self.assertEqual(self.add(self.car).status_code, 400)
         self.assertEqual(self.add(self.inactive_car).status_code, 400)
-        response: DRFResponse = self.client.post(self.list_url, {"car": "bad"}, format="json")
+        response: DRFResponse = self.client.post(
+            self.list_url, {"car": "bad"}, format="json"
+        )
         self.assertEqual(response.status_code, 400)
 
     def test_delete_and_add_again_restores_the_same_row(self) -> None:
@@ -151,13 +157,27 @@ class FavouriteAPITests(APITestCase):
         favourite_id: str = self.add(self.car).data["id"]
 
         self.client.force_authenticate(self.other_user)
-        self.assertEqual(self.client.get(reverse("favourite-detail", args=[favourite_id])).status_code, 403)
-        self.assertEqual(self.client.delete(reverse("favourite-detail", args=[favourite_id])).status_code, 403)
         self.assertEqual(
-            self.client.post(reverse("favourite-refresh_availability", args=[favourite_id])).status_code,
+            self.client.get(
+                reverse("favourite-detail", args=[favourite_id])
+            ).status_code,
             403,
         )
-        self.assertTrue(Favourite.objects.filter(pk=favourite_id, deleted_at__isnull=True).exists())
+        self.assertEqual(
+            self.client.delete(
+                reverse("favourite-detail", args=[favourite_id])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("favourite-refresh_availability", args=[favourite_id])
+            ).status_code,
+            403,
+        )
+        self.assertTrue(
+            Favourite.objects.filter(pk=favourite_id, deleted_at__isnull=True).exists()
+        )
 
     def test_deleted_car_disappears_from_favourites(self) -> None:
         """Favourites of soft deleted cars are not listed."""
@@ -204,7 +224,9 @@ class FavouriteAPITests(APITestCase):
         )
 
         self.assertEqual(refresh_favourite_availability(), 2)
-        self.assertFalse(Favourite.objects.get(car=self.second_car).availability_snapshot)
+        self.assertFalse(
+            Favourite.objects.get(car=self.second_car).availability_snapshot
+        )
         self.assertTrue(Favourite.objects.get(car=self.car).availability_snapshot)
 
     def test_refresh_availability_is_queued_on_commit(self) -> None:
@@ -218,7 +240,9 @@ class FavouriteAPITests(APITestCase):
             )
         self.assertEqual(response.status_code, 202)
         self.assertEqual(len(callbacks), 1)
-        self.assertIsNotNone(Favourite.objects.get(pk=favourite_id).availability_checked_at)
+        self.assertIsNotNone(
+            Favourite.objects.get(pk=favourite_id).availability_checked_at
+        )
         self.assertEqual(update_favourite_availability(favourite_id), 1)
 
     # ----------------------------------------------
@@ -231,6 +255,8 @@ class FavouriteAPITests(APITestCase):
         self.assertIn("Created", out.getvalue())
 
         call_command("generatefavourites", "--max-per-user", "2", stdout=StringIO())
-        pairs: list[tuple[Any, Any]] = list(Favourite.objects.values_list("user_id", "car_id"))
+        pairs: list[tuple[Any, Any]] = list(
+            Favourite.objects.values_list("user_id", "car_id")
+        )
         self.assertEqual(len(pairs), len(set(pairs)))
         self.assertFalse(Favourite.objects.filter(car=self.inactive_car).exists())

@@ -369,6 +369,10 @@ class CarFiltersSerializer(Serializer):
         return attrs
 
 
+class OwnedCarFiltersSerializer(Serializer):
+    status = ChoiceField(choices=Car.Status.choices, required=False)
+
+
 class AvailabilityWindowSerializer(Serializer):
     """
     Serializer for validating availability period query parameters.

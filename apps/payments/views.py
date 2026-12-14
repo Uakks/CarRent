@@ -2,6 +2,7 @@ from typing import Any
 
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -28,13 +29,16 @@ from apps.payments.serializers import (
     PaymentBaseSerializer,
     PaymentCreateSerializer,
     PaymentDetailSerializer,
+    PaymentFilterSerializer,
     PaymentListSerializer,
     RefundBaseSerializer,
     RefundCreateSerializer,
     RefundDetailSerializer,
+    RefundFilterSerializer,
     RefundListSerializer,
     validate_payment_terms,
 )
+from apps.payments.tasks import process_refund
 
 
 class PaymentViewSet(DRFResponseMixin, ViewSet):
@@ -44,6 +48,7 @@ class PaymentViewSet(DRFResponseMixin, ViewSet):
     serializer_class = PaymentBaseSerializer
     permission_classes = (IsAuthenticated, IsPaymentOwnerOrAdmin)
 
+    @validate_serializer_data(PaymentFilterSerializer)
     def list(self, request: DRFRequest, *args: Any, **kwargs: Any) -> DRFResponse:
         """Return paginated payments belonging to the authenticated user."""
         payments = self.queryset.filter(deleted_at__isnull=True)
@@ -52,13 +57,7 @@ class PaymentViewSet(DRFResponseMixin, ViewSet):
                 Q(order__renter=request.user) | Q(order__car__owner=request.user)
             )
 
-        status_filter = request.query_params.get("status")
-        if status_filter:
-            payments = payments.filter(status=status_filter)
-
-        order_filter = request.query_params.get("order")
-        if order_filter:
-            payments = payments.filter(order_id=order_filter)
+        payments = payments.filter(**kwargs["validated_data"])
 
         return self.get_drf_response(
             request=request,
@@ -120,13 +119,17 @@ class PaymentViewSet(DRFResponseMixin, ViewSet):
         with transaction.atomic():
             order = payment.order
             if not order.mark_confirmed():
-                raise ValidationError({"order": gettext("This order can no longer be paid.")})
+                raise ValidationError(
+                    {"order": gettext("This order can no longer be paid.")}
+                )
 
             payment.refresh_from_db(from_queryset=Payment.objects.select_for_update())
             order.refresh_from_db(fields=["total_amount", "currency"])
             validate_payment_terms(order, payment.amount, payment.currency)
             if not payment.mark_as_paid():
-                raise ValidationError({"detail": gettext("Only a pending payment can be completed.")})
+                raise ValidationError(
+                    {"detail": gettext("Only a pending payment can be completed.")}
+                )
 
         serializer = PaymentDetailSerializer(payment, context={"request": request})
         return DRFResponse(
@@ -145,15 +148,14 @@ class RefundViewSet(DRFResponseMixin, ViewSet):
     serializer_class = RefundBaseSerializer
     permission_classes = (IsAuthenticated, IsRefundOwnerOrAdmin)
 
+    @validate_serializer_data(RefundFilterSerializer)
     def list(self, request: DRFRequest, *args: Any, **kwargs: Any) -> DRFResponse:
         """Return paginated refunds belonging to the authenticated user."""
         refunds = self.queryset.filter(deleted_at__isnull=True)
         if not (request.user.is_staff or request.user.is_superuser):
             refunds = refunds.filter(payment__order__renter=request.user)
 
-        payment_filter = request.query_params.get("payment")
-        if payment_filter:
-            refunds = refunds.filter(payment_id=payment_filter)
+        refunds = refunds.filter(**kwargs["validated_data"])
 
         return self.get_drf_response(
             request=request,
@@ -163,11 +165,16 @@ class RefundViewSet(DRFResponseMixin, ViewSet):
             paginator=CustomCursorPagination(),
         )
 
+    @transaction.atomic
     @validate_serializer_data(serializer_class=RefundCreateSerializer)
     def create(self, request: DRFRequest, *args: Any, **kwargs: Any) -> DRFResponse:
         """Request a refund for a paid payment."""
         serializer: RefundCreateSerializer = kwargs["serializer"]
         refund: Refund = serializer.save()
+        transaction.on_commit(
+            lambda: process_refund.apply_async(args=(str(refund.pk),), countdown=60),
+            robust=True,
+        )
         return self.get_drf_response(
             request=request,
             data=refund,
@@ -192,13 +199,14 @@ class RefundViewSet(DRFResponseMixin, ViewSet):
         """Cancel a pending refund (owner or admin only)."""
         refund: Refund = kwargs["object"]
         self.check_object_permissions(request, refund)
-        if refund.status != Refund.Status.PENDING:
+        if not Refund.objects.filter(
+            pk=refund.pk, deleted_at__isnull=True, status=Refund.Status.PENDING
+        ).update(status=Refund.Status.CANCELLED, updated_at=timezone.now()):
             return DRFResponse(
                 data={"detail": gettext("Only a pending refund can be cancelled.")},
                 status=HTTP_400_BAD_REQUEST,
             )
-        refund.status = Refund.Status.CANCELLED
-        refund.save(update_fields=["status", "updated_at"])
+        refund.refresh_from_db(fields=["status", "updated_at"])
         return self.get_drf_response(
             request=request,
             data=refund,

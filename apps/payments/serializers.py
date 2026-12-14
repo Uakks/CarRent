@@ -11,11 +11,25 @@ from apps.orders.models import RentalOrder
 from apps.payments.models import Payment, Refund
 
 
+class PaymentFilterSerializer(serializers.Serializer):
+    order = serializers.UUIDField(required=False)
+    status = serializers.ChoiceField(choices=Payment.Status.choices, required=False)
+
+
+class RefundFilterSerializer(serializers.Serializer):
+    payment = serializers.UUIDField(required=False)
+    status = serializers.ChoiceField(choices=Refund.Status.choices, required=False)
+
+
 def validate_payment_terms(order: RentalOrder, amount: Decimal, currency: str) -> None:
     if amount != order.total_amount:
-        raise serializers.ValidationError({"amount": gettext("The amount must match the order total.")})
+        raise serializers.ValidationError(
+            {"amount": gettext("The amount must match the order total.")}
+        )
     if currency.upper() != order.currency.upper():
-        raise serializers.ValidationError({"currency": gettext("The currency must match the order currency.")})
+        raise serializers.ValidationError(
+            {"currency": gettext("The currency must match the order currency.")}
+        )
 
 
 class RefundBaseSerializer(serializers.ModelSerializer):
@@ -67,9 +81,13 @@ class RefundCreateSerializer(RefundBaseSerializer):
             "provider_refund_id",
             "reason",
         )
-        extra_kwargs = {
-            "payment": {"pk_field": serializers.UUIDField()},
-        }
+
+    payment = serializers.PrimaryKeyRelatedField(
+        queryset=Payment.objects.select_related("order").select_for_update(
+            of=("self",)
+        ),
+        pk_field=serializers.UUIDField(),
+    )
 
     def validate_provider_refund_id(self, value: Optional[str]) -> Optional[str]:
         return value or None
@@ -101,13 +119,10 @@ class RefundCreateSerializer(RefundBaseSerializer):
                 {"payment": [gettext("Only a paid payment can be refunded.")]}
             )
 
-        already_refunded: Decimal = (
-            payment.refunds.filter(
-                deleted_at__isnull=True,
-                status__in=(Refund.Status.PENDING, Refund.Status.SUCCEEDED),
-            ).aggregate(total=Sum("amount"))["total"]
-            or Decimal("0.00")
-        )
+        already_refunded: Decimal = payment.refunds.filter(
+            deleted_at__isnull=True,
+            status__in=(Refund.Status.PENDING, Refund.Status.SUCCEEDED),
+        ).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
         if already_refunded + amount > payment.amount:
             raise serializers.ValidationError(
                 {
@@ -208,7 +223,8 @@ class PaymentCreateSerializer(PaymentBaseSerializer):
                     gettext("You can only create payments for your own orders.")
                 )
         if order.status != RentalOrder.Status.PENDING or (
-            order.hold_expires_at is not None and order.hold_expires_at <= timezone.now()
+            order.hold_expires_at is not None
+            and order.hold_expires_at <= timezone.now()
         ):
             raise serializers.ValidationError(
                 gettext("This order can no longer be paid.")
@@ -217,7 +233,9 @@ class PaymentCreateSerializer(PaymentBaseSerializer):
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         order = attrs["order"]
-        validate_payment_terms(order, attrs["amount"], attrs.get("currency", order.currency))
+        validate_payment_terms(
+            order, attrs["amount"], attrs.get("currency", order.currency)
+        )
         return attrs
 
     def create(self, validated_data: dict[str, Any]) -> Payment:

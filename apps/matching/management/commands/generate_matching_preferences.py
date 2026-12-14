@@ -1,8 +1,9 @@
-from decimal import Decimal
 import random
+from decimal import Decimal
+from typing import Any
 
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from apps.cars.models import Brand, City
 from apps.categories.models import Category
@@ -16,7 +17,7 @@ NAME_PREFIXES = ("Weekend", "City", "Business", "Family", "Economy", "Winter")
 class Command(BaseCommand):
     help = "Generate test MatchingPreference records using bulk_create."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--count",
             type=int,
@@ -24,7 +25,7 @@ class Command(BaseCommand):
             help="Number of matching preferences to generate (default: 20).",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         count = options["count"]
         verbosity = options["verbosity"]
 
@@ -40,9 +41,7 @@ class Command(BaseCommand):
         categories = list(Category.objects.filter(deleted_at__isnull=True)) or [None]
         brands = list(Brand.objects.filter(deleted_at__isnull=True)) or [None]
 
-        existing_keys = set(
-            MatchingPreference.objects.values_list("user_id", "name")
-        )
+        existing_keys = set(MatchingPreference.objects.values_list("user_id", "name"))
 
         to_create = []
         attempt = 0

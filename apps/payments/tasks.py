@@ -1,7 +1,7 @@
 import logging
 
 from celery import shared_task
-from django.db import transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.payments.models import Payment, Refund
@@ -10,36 +10,28 @@ from apps.payments.models import Payment, Refund
 logger = logging.getLogger(__name__)
 
 
-@shared_task(bind=True, name="payments.process_pending_refunds", max_retries=3)
-def process_pending_refunds(self) -> int:
-    """Process pending refunds for paid payments."""
-    processed = 0
-    pending_ids = list(
-        Refund.objects.filter(
-            status=Refund.Status.PENDING,
-            deleted_at__isnull=True,
-            payment__status=Payment.Status.PAID,
-            payment__deleted_at__isnull=True,
-        ).values_list("pk", flat=True)
+def pending_refunds() -> QuerySet[Refund]:
+    return Refund.objects.filter(
+        status=Refund.Status.PENDING,
+        deleted_at__isnull=True,
+        payment_id__in=Payment.objects.filter(
+            status=Payment.Status.PAID, deleted_at__isnull=True
+        ).values("pk"),
     )
 
-    for refund_id in pending_ids:
-        with transaction.atomic():
-            refund = (
-                Refund.objects.select_for_update()
-                .filter(
-                    pk=refund_id,
-                    status=Refund.Status.PENDING,
-                    deleted_at__isnull=True,
-                )
-                .first()
-            )
-            if refund is None:
-                continue
-            refund.status = Refund.Status.SUCCEEDED
-            refund.updated_at = timezone.now()
-            refund.save(update_fields=["status", "updated_at"])
-            processed += 1
 
+@shared_task
+def process_refund(refund_id: str) -> int:
+    return pending_refunds().filter(pk=refund_id).update(
+        status=Refund.Status.SUCCEEDED, updated_at=timezone.now()
+    )
+
+
+@shared_task(name="payments.process_pending_refunds")
+def process_pending_refunds() -> int:
+    """Process pending refunds for paid payments."""
+    processed = pending_refunds().update(
+        status=Refund.Status.SUCCEEDED, updated_at=timezone.now()
+    )
     logger.info("Processed %d pending refunds.", processed)
     return processed

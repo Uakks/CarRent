@@ -19,13 +19,15 @@ class Review(UUIDModel):
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(rating__range=(1, 5)), name="review_rating_one_to_five"
+                condition=models.Q(rating__range=(1, 5)),
+                name="review_rating_one_to_five",
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Review for order {self.order_id} ({self.rating}/5)"
-    def set_comment(self, text, language):
+
+    def set_comment(self, text: str | None, language: str) -> None:
         for code in Language.values:
             setattr(self, f"comment_{code}", None)
         self.original_language = language

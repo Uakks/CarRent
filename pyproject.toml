@@ -1,0 +1,14 @@
+[tool.ruff]
+target-version = "py312"
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+select = ["ANN", "E", "F", "W"]
+ignore = ["ANN401"]
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 99
+
+[tool.ruff.lint.per-file-ignores]
+"**/test_*.py" = ["ANN"]
+"**/tests.py" = ["ANN"]

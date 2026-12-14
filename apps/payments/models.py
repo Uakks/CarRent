@@ -4,16 +4,17 @@ from decimal import Decimal
 from django.core.validators import MinLengthValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.abstracts.models import UUIDModel
 
 
 class Payment(UUIDModel):
     class Status(models.TextChoices):
-        PENDING = "pending", "Pending"
-        PAID = "paid", "Paid"
-        FAILED = "failed", "Failed"
-        CANCELLED = "cancelled", "Cancelled"
+        PENDING = "pending", _("Pending")
+        PAID = "paid", _("Paid")
+        FAILED = "failed", _("Failed")
+        CANCELLED = "cancelled", _("Cancelled")
 
     order = models.ForeignKey(
         "orders.RentalOrder",
@@ -49,22 +50,22 @@ class Payment(UUIDModel):
         ]
 
     @property
-    def payment_id(self):
+    def payment_id(self) -> uuid.UUID:
         return self.pk
 
     @property
-    def total_price(self):
+    def total_price(self) -> Decimal:
         return self.amount
 
     @total_price.setter
-    def total_price(self, value):
+    def total_price(self, value: Decimal) -> None:
         self.amount = value
 
     @property
-    def is_paid(self):
+    def is_paid(self) -> bool:
         return self.status == self.Status.PAID
 
-    def mark_as_paid(self):
+    def mark_as_paid(self) -> bool:
         paid_at = timezone.now()
         updated = type(self).objects.using(self._state.db).filter(
             pk=self.pk,
@@ -77,16 +78,16 @@ class Payment(UUIDModel):
             self.updated_at = paid_at
         return bool(updated)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Payment {self.pk}"
 
 
 class Refund(UUIDModel):
     class Status(models.TextChoices):
-        PENDING = "pending", "Pending"
-        SUCCEEDED = "succeeded", "Succeeded"
-        FAILED = "failed", "Failed"
-        CANCELLED = "cancelled", "Cancelled"
+        PENDING = "pending", _("Pending")
+        SUCCEEDED = "succeeded", _("Succeeded")
+        FAILED = "failed", _("Failed")
+        CANCELLED = "cancelled", _("Cancelled")
 
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refunds")
     amount = models.DecimalField(
@@ -112,5 +113,5 @@ class Refund(UUIDModel):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Refund {self.pk}"

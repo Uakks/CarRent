@@ -1,6 +1,12 @@
 from typing import Optional
 
-from rest_framework.serializers import ModelSerializer, SerializerMethodField
+from rest_framework.serializers import (
+    IntegerField,
+    ModelSerializer,
+    Serializer,
+    SerializerMethodField,
+    SlugField,
+)
 
 from apps.abstracts.localization import localized_value
 from apps.categories.models import Category
@@ -19,6 +25,7 @@ class CategoryListSerializer(CategoryBaseSerializer):
 
     name = SerializerMethodField()
     description = SerializerMethodField()
+    cars_count = IntegerField(source="active_cars_count", read_only=True)
 
     class Meta(CategoryBaseSerializer.Meta):
         fields = (
@@ -26,6 +33,7 @@ class CategoryListSerializer(CategoryBaseSerializer):
             "slug",
             "name",
             "description",
+            "cars_count",
         )
 
     def get_name(self, obj: Category) -> str:
@@ -73,4 +81,6 @@ class CategoryCreateSerializer(CategoryBaseSerializer):
 class CategoryUpdateSerializer(CategoryCreateSerializer):
     """Serializer for updating a category."""
 
-    pass
+
+class CategoryListFiltersSerializer(Serializer):
+    slug = SlugField(required=False, max_length=100)

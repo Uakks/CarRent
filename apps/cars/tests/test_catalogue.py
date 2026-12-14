@@ -53,9 +53,13 @@ class CatalogueAPITests(APITestCase):
         """Lists are public, paginated and searchable."""
         response: DRFResponse = self.client.get(reverse("brand-list"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([row["name"] for row in response.data["results"]], ["Kia", "Toyota"])
+        self.assertEqual(
+            [row["name"] for row in response.data["results"]], ["Kia", "Toyota"]
+        )
 
-        response = self.client.get(reverse("carmodel-list"), {"brand": str(self.toyota.pk)})
+        response = self.client.get(
+            reverse("carmodel-list"), {"brand": str(self.toyota.pk)}
+        )
         self.assertEqual([row["name"] for row in response.data["results"]], ["Camry"])
         self.assertEqual(response.data["results"][0]["brand_name"], "Toyota")
 
@@ -73,7 +77,9 @@ class CatalogueAPITests(APITestCase):
         url: str = reverse("brand-list")
 
         self.client.force_authenticate(self.user)
-        self.assertEqual(self.client.post(url, {"name": "BMW"}, format="json").status_code, 403)
+        self.assertEqual(
+            self.client.post(url, {"name": "BMW"}, format="json").status_code, 403
+        )
 
         self.client.force_authenticate(self.staff)
         response: DRFResponse = self.client.post(url, {"name": " BMW "}, format="json")
@@ -90,16 +96,22 @@ class CatalogueAPITests(APITestCase):
         """Brand names are unique, model names are unique within a brand."""
         self.client.force_authenticate(self.staff)
         self.assertEqual(
-            self.client.post(reverse("brand-list"), {"name": "toyota"}, format="json").status_code,
+            self.client.post(
+                reverse("brand-list"), {"name": "toyota"}, format="json"
+            ).status_code,
             400,
         )
         url: str = reverse("carmodel-list")
         self.assertEqual(
-            self.client.post(url, {"brand": str(self.toyota.pk), "name": "camry"}, format="json").status_code,
+            self.client.post(
+                url, {"brand": str(self.toyota.pk), "name": "camry"}, format="json"
+            ).status_code,
             400,
         )
         self.assertEqual(
-            self.client.post(url, {"brand": str(self.kia.pk), "name": "Camry"}, format="json").status_code,
+            self.client.post(
+                url, {"brand": str(self.kia.pk), "name": "Camry"}, format="json"
+            ).status_code,
             201,
         )
 
@@ -107,7 +119,9 @@ class CatalogueAPITests(APITestCase):
         """Brands with models, models and cities with cars can't be deleted."""
         Car.objects.create(
             owner=self.user,
-            category=Category.objects.create(slug="sedan", name_en="Sedan", name_ru="Седан", name_kk="Седан"),
+            category=Category.objects.create(
+                slug="sedan", name_en="Sedan", name_ru="Седан", name_kk="Седан"
+            ),
             model=self.camry,
             city=self.almaty,
             year=2022,
@@ -121,15 +135,40 @@ class CatalogueAPITests(APITestCase):
             pickup_address="Street 1",
         )
         self.client.force_authenticate(self.staff)
-        self.assertEqual(self.client.delete(reverse("brand-detail", args=[self.toyota.pk])).status_code, 400)
-        self.assertEqual(self.client.delete(reverse("carmodel-detail", args=[self.camry.pk])).status_code, 400)
-        self.assertEqual(self.client.delete(reverse("city-detail", args=[self.almaty.pk])).status_code, 400)
+        self.assertEqual(
+            self.client.delete(
+                reverse("brand-detail", args=[self.toyota.pk])
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.delete(
+                reverse("carmodel-detail", args=[self.camry.pk])
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.delete(
+                reverse("city-detail", args=[self.almaty.pk])
+            ).status_code,
+            400,
+        )
 
         # A deleted brand name can be used again
-        self.assertEqual(self.client.delete(reverse("carmodel-detail", args=[self.rio.pk])).status_code, 204)
-        self.assertEqual(self.client.delete(reverse("brand-detail", args=[self.kia.pk])).status_code, 204)
         self.assertEqual(
-            self.client.post(reverse("brand-list"), {"name": "Kia"}, format="json").status_code,
+            self.client.delete(
+                reverse("carmodel-detail", args=[self.rio.pk])
+            ).status_code,
+            204,
+        )
+        self.assertEqual(
+            self.client.delete(reverse("brand-detail", args=[self.kia.pk])).status_code,
+            204,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("brand-list"), {"name": "Kia"}, format="json"
+            ).status_code,
             201,
         )
 
@@ -151,7 +190,9 @@ class GenerateCarsCommandTests(APITestCase):
             password="StrongPass123!",
         )
         out: StringIO = StringIO()
-        call_command("generatecars", "--cars", "20", "--owner-email", owner.email, stdout=out)
+        call_command(
+            "generatecars", "--cars", "20", "--owner-email", owner.email, stdout=out
+        )
         call_command("generatecars", "--cars", "5", stdout=StringIO())
 
         self.assertIn("Created 20 cars", out.getvalue())

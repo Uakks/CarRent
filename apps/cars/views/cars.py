@@ -54,6 +54,7 @@ from apps.cars.serializers.cars import (
     CarFiltersSerializer,
     CarListSerializer,
     CarUpdateSerializer,
+    OwnedCarFiltersSerializer,
 )
 from apps.cars.services import (
     LIST_CACHE_TIMEOUT,
@@ -434,6 +435,7 @@ class CarViewSet(DRFResponseMixin, ViewSet):
         url_path="mine",
         url_name="mine",
     )
+    @validate_serializer_data(serializer_class=OwnedCarFiltersSerializer)
     def mine(
         self,
         request: DRFRequest,
@@ -458,6 +460,7 @@ class CarViewSet(DRFResponseMixin, ViewSet):
         my_cars: QuerySet[Car] = self.queryset.filter(
             owner=request.user,
             deleted_at__isnull=True,
+            **kwargs["validated_data"],
         ).order_by("-created_at", "car_id")
 
         return self.get_drf_response(

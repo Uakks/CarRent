@@ -19,14 +19,19 @@ class TimestampedModel(models.Model):
     class Meta:
         abstract = True
 
-    def delete(self, using=None, keep_parents=False):
+    def delete(
+        self, using: str | None = None, keep_parents: bool = False
+    ) -> tuple[int, dict[str, int]]:
         if self._state.adding or self.pk is None:
-            raise ValueError(f"{self.__class__.__name__} must be saved before deletion.")
+            raise ValueError(
+                f"{self.__class__.__name__} must be saved before deletion."
+            )
 
         using = using or router.db_for_write(type(self), instance=self)
         now = timezone.now()
         count = (
-            type(self)._base_manager.using(using)
+            type(self)
+            ._base_manager.using(using)
             .filter(pk=self.pk, deleted_at__isnull=True)
             .update(deleted_at=now, updated_at=now)
         )

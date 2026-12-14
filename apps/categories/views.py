@@ -1,6 +1,8 @@
+from functools import partial
 from typing import Any
 
 from django.core.cache import cache
+from django.db import transaction
 from django.utils import translation
 from rest_framework.decorators import action
 from rest_framework.request import Request as DRFRequest
@@ -14,14 +16,19 @@ from apps.abstracts.decorators import (
 )
 from apps.abstracts.mixins import DRFResponseMixin
 from apps.abstracts.paginators import CustomPageNumberPagination
-from apps.categories.models import Category
+from apps.categories.models import Category, category_statistics_queryset
 from apps.categories.permissions import CategoryPermission
 from apps.categories.serializers import (
     CategoryBaseSerializer,
     CategoryCreateSerializer,
     CategoryDetailSerializer,
+    CategoryListFiltersSerializer,
     CategoryListSerializer,
     CategoryUpdateSerializer,
+)
+from apps.categories.tasks import (
+    category_statistics,
+    refresh_category_statistics,
 )
 
 
@@ -45,23 +52,35 @@ class CategoryViewSet(DRFResponseMixin, ViewSet):
         return version
 
     @staticmethod
-    def _invalidate_cache() -> None:
+    def _invalidate_cache(category: Category) -> None:
         version = cache.get(CATEGORY_CACHE_VERSION_KEY) or 1
         cache.set(CATEGORY_CACHE_VERSION_KEY, version + 1, timeout=None)
+        cache.delete(f"categories:stats:{category.pk}")
+        transaction.on_commit(
+            partial(refresh_category_statistics.delay, str(category.pk)),
+            robust=True,
+        )
 
+    @validate_serializer_data(serializer_class=CategoryListFiltersSerializer)
     def list(self, request: DRFRequest, *args: Any, **kwargs: Any) -> DRFResponse:
-        """Return paginated list of active categories (cached by language and page)."""
+        """Return active categories, optionally filtered by slug."""
         lang = translation.get_language() or "en"
         page = request.query_params.get("page", "1")
         page_size = request.query_params.get("page_size", "20")
+        filters = kwargs["validated_data"]
         version = self._get_cache_version()
-        cache_key = f"categories:list:v{version}:{lang}:p{page}:s{page_size}"
+        slug = filters.get("slug", "")
+        cache_key = (
+            f"categories:list:v{version}:{lang}:p{page}:s{page_size}:{slug}"
+        )
 
         cached_data = cache.get(cache_key)
         if cached_data is not None:
             return DRFResponse(data=cached_data, status=HTTP_200_OK)
 
-        categories = self.queryset.filter(deleted_at__isnull=True).order_by("name_en")
+        categories = category_statistics_queryset(
+            self.queryset.filter(deleted_at__isnull=True, **filters)
+        ).order_by("name_en", "pk")
         response = self.get_drf_response(
             request=request,
             data=categories,
@@ -77,7 +96,7 @@ class CategoryViewSet(DRFResponseMixin, ViewSet):
         """Create a new category (admin only)."""
         serializer: CategoryCreateSerializer = kwargs["serializer"]
         category: Category = serializer.save()
-        self._invalidate_cache()
+        self._invalidate_cache(category)
         return self.get_drf_response(
             request=request,
             data=category,
@@ -103,7 +122,7 @@ class CategoryViewSet(DRFResponseMixin, ViewSet):
         self.check_object_permissions(request, category)
         serializer: CategoryUpdateSerializer = kwargs["serializer"]
         updated_category: Category = serializer.save()
-        self._invalidate_cache()
+        self._invalidate_cache(updated_category)
         return self.get_drf_response(
             request=request,
             data=updated_category,
@@ -120,7 +139,7 @@ class CategoryViewSet(DRFResponseMixin, ViewSet):
         self.check_object_permissions(request, category)
         serializer: CategoryUpdateSerializer = kwargs["serializer"]
         updated_category: Category = serializer.save()
-        self._invalidate_cache()
+        self._invalidate_cache(updated_category)
         return self.get_drf_response(
             request=request,
             data=updated_category,
@@ -133,7 +152,7 @@ class CategoryViewSet(DRFResponseMixin, ViewSet):
         category: Category = kwargs["object"]
         self.check_object_permissions(request, category)
         category.delete()
-        self._invalidate_cache()
+        self._invalidate_cache(category)
         return DRFResponse(status=HTTP_204_NO_CONTENT)
 
     @action(methods=("GET",), detail=True, url_path="stats", url_name="stats")
@@ -144,11 +163,9 @@ class CategoryViewSet(DRFResponseMixin, ViewSet):
         stats_key = f"categories:stats:{category.pk}"
         data = cache.get(stats_key)
         if data is None:
-            cars_qs = category.cars.filter(deleted_at__isnull=True)
-            data = {
-                "category_id": str(category.pk),
-                "slug": category.slug,
-                "cars_count": cars_qs.count(),
-            }
+            annotated_category = category_statistics_queryset(
+                Category.objects.filter(pk=category.pk)
+            ).get()
+            data = category_statistics(annotated_category)
             cache.set(stats_key, data, timeout=60 * 10)
         return DRFResponse(data=data, status=HTTP_200_OK)

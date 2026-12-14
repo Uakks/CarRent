@@ -130,13 +130,14 @@ def find_queryset_object_by_query_pk(
             *args: tuple[Any, ...],
             **kwargs: dict[str, Any],
         ) -> DRFResponse:
-            """Get the object from the queryset and pass it to the view. Return 400/404 otherwise."""
+            """Pass the object to the view, or return a 400/404 response."""
             pk: Optional[Any] = kwargs.get("pk", None)
             if not pk:
                 return DRFResponse(
                     data={
                         "details": [
-                            gettext("%(entity)s ID is required.") % {"entity": gettext(entity_name)}
+                            gettext("%(entity)s ID is required.")
+                            % {"entity": gettext(entity_name)}
                         ]
                     },
                     status=HTTP_400_BAD_REQUEST,
@@ -147,19 +148,23 @@ def find_queryset_object_by_query_pk(
                 return DRFResponse(
                     data={
                         "details": [
-                            gettext("%(entity)s ID must be a valid UUID.") % {"entity": gettext(entity_name)}
+                            gettext("%(entity)s ID must be a valid UUID.")
+                            % {"entity": gettext(entity_name)}
                         ]
                     },
                     status=HTTP_400_BAD_REQUEST,
                 )
 
             try:
-                kwargs["object"] = queryset.filter(deleted_at__isnull=True).get(pk=object_id)
+                kwargs["object"] = queryset.filter(deleted_at__isnull=True).get(
+                    pk=object_id
+                )
             except queryset.model.DoesNotExist:
                 return DRFResponse(
                     data={
                         "details": [
-                            gettext("%(entity)s with ID %(pk)s hasn't been found.") % {
+                            gettext("%(entity)s with ID %(pk)s hasn't been found.")
+                            % {
                                 "entity": gettext(entity_name),
                                 "pk": object_id,
                             }
@@ -171,7 +176,10 @@ def find_queryset_object_by_query_pk(
                 return DRFResponse(
                     data={
                         "details": [
-                            gettext("Multiple %(entity)s objects returned for ID %(pk)s.") % {
+                            gettext(
+                                "Multiple %(entity)s objects returned for ID %(pk)s."
+                            )
+                            % {
                                 "entity": gettext(entity_name),
                                 "pk": object_id,
                             }

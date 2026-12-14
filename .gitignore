@@ -7,6 +7,8 @@ __pycache__/
 # Django local files
 db.sqlite3
 /media/
+/static/
+.ruff_cache/
 celerybeat-schedule*
 
 # macOS and editor files

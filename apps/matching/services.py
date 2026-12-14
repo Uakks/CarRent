@@ -1,21 +1,24 @@
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID
+
 from django.conf import settings
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import QuerySet
 from django.utils import translation
 
-from apps.cars.models import AvailabilityBlock, Car
-from apps.orders.models import RentalOrder
+from apps.cars.models import Car, City
+from apps.cars.services import available_cars
+from apps.categories.models import Category
 
 from .models import MatchingPreference
 
-ACTIVE_BOOKING_STATUSES = (
-    RentalOrder.Status.PENDING,
-    RentalOrder.Status.CONFIRMED,
-    RentalOrder.Status.ACTIVE,
-)
 
-
-def get_localized_field(obj, field_prefix: str, language: str | None = None) -> str | None:
-    """Return localized model field (e.g. name_en / name_ru / name_kk) with fallback to English."""
+def get_localized_field(
+    obj: Car | Category | City | None,
+    field_prefix: str,
+    language: str | None = None,
+) -> str | None:
+    """Return a localized field, falling back to English if needed."""
     if obj is None:
         return None
     allowed = {code for code, _ in settings.LANGUAGES}
@@ -33,29 +36,26 @@ def get_localized_field(obj, field_prefix: str, language: str | None = None) -> 
 
 def filter_cars_by_criteria(
     *,
-    city_id=None,
-    category_id=None,
-    brand_id=None,
-    min_daily_price=None,
-    max_daily_price=None,
-    min_year=None,
-    min_seats=None,
+    city_id: UUID | str | None = None,
+    category_id: UUID | str | None = None,
+    brand_id: UUID | str | None = None,
+    min_daily_price: Decimal | None = None,
+    max_daily_price: Decimal | None = None,
+    min_year: int | None = None,
+    min_seats: int | None = None,
     transmission: str | None = None,
     fuel_type: str | None = None,
-    starts_at=None,
-    ends_at=None,
+    starts_at: datetime | None = None,
+    ends_at: datetime | None = None,
 ) -> QuerySet[Car]:
     """Return active, available cars matching the given filter criteria."""
-    queryset = (
-        Car.objects.select_related("city", "category", "model", "model__brand", "owner")
-        .filter(
-            deleted_at__isnull=True,
-            status="active",
-            city__deleted_at__isnull=True,
-            category__deleted_at__isnull=True,
-            model__deleted_at__isnull=True,
-            model__brand__deleted_at__isnull=True,
-        )
+    queryset = Car.objects.select_related("city", "category", "model__brand").filter(
+        deleted_at__isnull=True,
+        status="active",
+        city__deleted_at__isnull=True,
+        category__deleted_at__isnull=True,
+        model__deleted_at__isnull=True,
+        model__brand__deleted_at__isnull=True,
     )
 
     if city_id is not None:
@@ -78,23 +78,7 @@ def filter_cars_by_criteria(
         queryset = queryset.filter(fuel_type__iexact=fuel_type.strip())
 
     if starts_at is not None and ends_at is not None:
-        overlapping_blocks = AvailabilityBlock.objects.filter(
-            car_id=OuterRef("pk"),
-            deleted_at__isnull=True,
-            starts_at__lt=ends_at,
-            ends_at__gt=starts_at,
-        )
-        overlapping_orders = RentalOrder.objects.filter(
-            car_id=OuterRef("pk"),
-            deleted_at__isnull=True,
-            status__in=ACTIVE_BOOKING_STATUSES,
-            starts_at__lt=ends_at,
-            ends_at__gt=starts_at,
-        )
-        queryset = queryset.annotate(
-            has_block_conflict=Exists(overlapping_blocks),
-            has_order_conflict=Exists(overlapping_orders),
-        ).filter(has_block_conflict=False, has_order_conflict=False)
+        queryset = available_cars(queryset, starts_at, ends_at)
 
     return queryset.order_by("price_per_day", "-year", "car_id")
 
@@ -102,8 +86,8 @@ def filter_cars_by_criteria(
 def get_matching_cars_for_preference(
     preference: MatchingPreference,
     *,
-    starts_at=None,
-    ends_at=None,
+    starts_at: datetime | None = None,
+    ends_at: datetime | None = None,
 ) -> QuerySet[Car]:
     """Return matching cars for a saved MatchingPreference instance."""
     return filter_cars_by_criteria(

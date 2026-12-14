@@ -53,9 +53,15 @@ class CarMediaAPITests(APITestCase):
         )
         cls.car: Car = Car.objects.create(
             owner=cls.owner,
-            category=Category.objects.create(slug="sedan", name_en="Sedan", name_ru="Седан", name_kk="Седан"),
-            model=CarModel.objects.create(brand=Brand.objects.create(name="Toyota"), name="Camry"),
-            city=City.objects.create(slug="almaty", name_en="Almaty", name_ru="Алматы", name_kk="Алматы"),
+            category=Category.objects.create(
+                slug="sedan", name_en="Sedan", name_ru="Седан", name_kk="Седан"
+            ),
+            model=CarModel.objects.create(
+                brand=Brand.objects.create(name="Toyota"), name="Camry"
+            ),
+            city=City.objects.create(
+                slug="almaty", name_en="Almaty", name_ru="Алматы", name_kk="Алматы"
+            ),
             year=2022,
             color="white",
             transmission=Car.Transmission.AUTOMATIC,
@@ -77,7 +83,9 @@ class CarMediaAPITests(APITestCase):
         """Get multipart payload for a photo upload."""
         return {
             "car": str(self.car.pk),
-            "image": SimpleUploadedFile(name, b"image bytes", content_type="image/jpeg"),
+            "image": SimpleUploadedFile(
+                name, b"image bytes", content_type="image/jpeg"
+            ),
             "position": position,
         }
 
@@ -89,8 +97,18 @@ class CarMediaAPITests(APITestCase):
         url: str = reverse("carphoto-list")
 
         self.client.force_authenticate(self.owner)
-        self.assertEqual(self.client.post(url, self.photo_payload(2), format="multipart").status_code, 201)
-        self.assertEqual(self.client.post(url, self.photo_payload(1), format="multipart").status_code, 201)
+        self.assertEqual(
+            self.client.post(
+                url, self.photo_payload(2), format="multipart"
+            ).status_code,
+            201,
+        )
+        self.assertEqual(
+            self.client.post(
+                url, self.photo_payload(1), format="multipart"
+            ).status_code,
+            201,
+        )
 
         self.client.force_authenticate(None)
         response: DRFResponse = self.client.get(url, {"car": str(self.car.pk)})
@@ -103,18 +121,35 @@ class CarMediaAPITests(APITestCase):
         url: str = reverse("carphoto-list")
 
         self.client.force_authenticate(self.other_user)
-        self.assertEqual(self.client.post(url, self.photo_payload(1), format="multipart").status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                url, self.photo_payload(1), format="multipart"
+            ).status_code,
+            403,
+        )
 
         self.client.force_authenticate(self.owner)
-        photo_id: str = self.client.post(url, self.photo_payload(1), format="multipart").data["id"]
-        self.assertEqual(self.client.post(url, self.photo_payload(1), format="multipart").status_code, 400)
+        photo_id: str = self.client.post(
+            url, self.photo_payload(1), format="multipart"
+        ).data["id"]
         self.assertEqual(
-            self.client.post(url, self.photo_payload(3, name="virus.exe"), format="multipart").status_code,
+            self.client.post(
+                url, self.photo_payload(1), format="multipart"
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post(
+                url, self.photo_payload(3, name="virus.exe"), format="multipart"
+            ).status_code,
             400,
         )
 
         detail_url: str = reverse("carphoto-detail", args=[photo_id])
-        self.assertEqual(self.client.patch(detail_url, {"position": 5}, format="json").status_code, 200)
+        self.assertEqual(
+            self.client.patch(detail_url, {"position": 5}, format="json").status_code,
+            200,
+        )
 
         self.client.force_authenticate(self.other_user)
         self.assertEqual(self.client.delete(detail_url).status_code, 403)
@@ -122,7 +157,12 @@ class CarMediaAPITests(APITestCase):
         self.client.force_authenticate(self.owner)
         self.assertEqual(self.client.delete(detail_url).status_code, 204)
         # The position of a deleted photo can be used again
-        self.assertEqual(self.client.post(url, self.photo_payload(5), format="multipart").status_code, 201)
+        self.assertEqual(
+            self.client.post(
+                url, self.photo_payload(5), format="multipart"
+            ).status_code,
+            201,
+        )
         self.assertEqual(CarPhoto.objects.filter(car=self.car, position=5).count(), 2)
 
     # ----------------------------------------------
@@ -143,16 +183,23 @@ class CarMediaAPITests(APITestCase):
         start: datetime = timezone.now() + timedelta(days=3)
 
         self.client.force_authenticate(self.other_user)
-        self.assertEqual(self.client.post(url, self.block_payload(start), format="json").status_code, 403)
+        self.assertEqual(
+            self.client.post(url, self.block_payload(start), format="json").status_code,
+            403,
+        )
 
         self.client.force_authenticate(self.owner)
-        response: DRFResponse = self.client.post(url, self.block_payload(start), format="json")
+        response: DRFResponse = self.client.post(
+            url, self.block_payload(start), format="json"
+        )
         self.assertEqual(response.status_code, 201, response.data)
         block_id: str = response.data["id"]
 
         # Overlaps the first block
         self.assertEqual(
-            self.client.post(url, self.block_payload(start + timedelta(hours=12)), format="json").status_code,
+            self.client.post(
+                url, self.block_payload(start + timedelta(hours=12)), format="json"
+            ).status_code,
             400,
         )
 
@@ -170,7 +217,12 @@ class CarMediaAPITests(APITestCase):
             pickup_location="Street 1",
             status=RentalOrder.Status.CONFIRMED,
         )
-        self.assertEqual(self.client.post(url, self.block_payload(order_start), format="json").status_code, 400)
+        self.assertEqual(
+            self.client.post(
+                url, self.block_payload(order_start), format="json"
+            ).status_code,
+            400,
+        )
 
         # End before start
         payload: dict[str, str] = self.block_payload(start + timedelta(days=10))
@@ -185,8 +237,14 @@ class CarMediaAPITests(APITestCase):
 
         self.client.force_authenticate(self.owner)
         self.assertEqual(
-            self.client.patch(detail_url, {"reason": "Personal use"}, format="json").status_code,
+            self.client.patch(
+                detail_url, {"reason": "Personal use"}, format="json"
+            ).status_code,
             200,
         )
         self.assertEqual(self.client.delete(detail_url).status_code, 204)
-        self.assertFalse(AvailabilityBlock.objects.filter(pk=block_id, deleted_at__isnull=True).exists())
+        self.assertFalse(
+            AvailabilityBlock.objects.filter(
+                pk=block_id, deleted_at__isnull=True
+            ).exists()
+        )

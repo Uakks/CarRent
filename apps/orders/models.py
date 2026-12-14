@@ -4,18 +4,19 @@ from django.conf import settings
 from django.core.validators import MinLengthValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.abstracts.models import UUIDModel
 
 
 class RentalOrder(UUIDModel):
     class Status(models.TextChoices):
-        PENDING = "pending", "Pending"
-        CONFIRMED = "confirmed", "Confirmed"
-        ACTIVE = "active", "Active"
-        COMPLETED = "completed", "Completed"
-        CANCELLED = "cancelled", "Cancelled"
-        EXPIRED = "expired", "Expired"
+        PENDING = "pending", _("Pending")
+        CONFIRMED = "confirmed", _("Confirmed")
+        ACTIVE = "active", _("Active")
+        COMPLETED = "completed", _("Completed")
+        CANCELLED = "cancelled", _("Cancelled")
+        EXPIRED = "expired", _("Expired")
 
     renter = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -62,9 +63,9 @@ class RentalOrder(UUIDModel):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Rental order {self.pk}"
-    def transition(self, target, allowed_from):
+    def transition(self, target: str, allowed_from: tuple[str, ...]) -> bool:
         now = timezone.now()
         updated = (
             type(self).objects.filter(pk=self.pk, deleted_at__isnull=True, status__in=allowed_from)
@@ -75,5 +76,5 @@ class RentalOrder(UUIDModel):
             self.status, self.hold_expires_at = target, None
         return bool(updated)
 
-    def mark_confirmed(self):
+    def mark_confirmed(self) -> bool:
         return self.transition(self.Status.CONFIRMED, (self.Status.PENDING,))

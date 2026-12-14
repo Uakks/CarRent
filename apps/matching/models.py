@@ -65,10 +65,11 @@ class MatchingPreference(UUIDModel):
                 ),
                 name="matching_valid_daily_prices",
                 violation_error_message=(
-                    "Enter nonnegative prices and a maximum at least as high as the minimum."
+                    "Enter nonnegative prices and a maximum at least as high "
+                    "as the minimum."
                 ),
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name

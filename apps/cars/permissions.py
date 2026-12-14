@@ -1,6 +1,7 @@
 # Python modules
 from typing import Any
 
+from django.utils.translation import gettext_lazy as _
 # Django REST Framework
 from rest_framework.permissions import (
     SAFE_METHODS,
@@ -26,7 +27,7 @@ class IsCarOwnerOrStaff(BasePermission):
     Allow access only for the owner of the car or a staff member.
     """
 
-    message = "Permission denied! You don't own this car."
+    message = _("Permission denied! You don't own this car.")
 
     def has_object_permission(self, request: DRFRequest, view: Any, obj: Car) -> bool:
         """Returns True if the user owns the car or is staff."""
@@ -39,7 +40,7 @@ class IsCarRecordOwnerOrStaff(BasePermission):
     for the owner of their car or a staff member.
     """
 
-    message = "Permission denied! You can only manage records of your own cars."
+    message = _("Permission denied! You can only manage records of your own cars.")
 
     def has_object_permission(self, request: DRFRequest, view: Any, obj: Any) -> bool:
         """Returns True if the user owns the car of the record or is staff."""
@@ -52,7 +53,7 @@ class IsStaffOrReadOnly(BasePermission):
     Used for catalogue references (brands, car models, cities).
     """
 
-    message = "Permission denied! Only staff can change the catalogue."
+    message = _("Permission denied! Only staff can change the catalogue.")
 
     def has_permission(self, request: DRFRequest, view: Any) -> bool:
         """Returns True for safe methods or staff users."""

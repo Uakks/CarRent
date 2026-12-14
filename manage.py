@@ -6,7 +6,7 @@ import sys
 from CarRent.conf import ENV_ID
 
 
-def main():
+def main() -> None:
     """Run administrative tasks."""
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', f'CarRent.env.{ENV_ID}')
     try:

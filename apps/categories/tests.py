@@ -48,6 +48,16 @@ class CategoryAPITest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["results"][0]["name"], "Седан")
 
+    def test_slug_filter_and_annotation_use_a_separate_cache_entry(self) -> None:
+        url = reverse("category-list")
+        self.assertEqual(self.client.get(url).data["count"], 1)
+        self.assertEqual(
+            self.client.get(url, {"slug": "missing"}).data["count"], 0
+        )
+        response = self.client.get(url, {"slug": "sedan"})
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["cars_count"], 0)
+
     def test_jwt_requests_use_the_users_saved_language(self):
         self.user.preferred_language = "kk"
         self.user.save(update_fields=["preferred_language"])

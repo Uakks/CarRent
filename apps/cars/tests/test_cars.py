@@ -114,7 +114,9 @@ class CarAPITests(APITestCase):
         """Clear the cache before every test."""
         cache.clear()
 
-    def create_order(self, car: Car, starts_at: datetime, ends_at: datetime) -> RentalOrder:
+    def create_order(
+        self, car: Car, starts_at: datetime, ends_at: datetime
+    ) -> RentalOrder:
         """Create a confirmed rental order for the car."""
         return RentalOrder.objects.create(
             renter=self.other_user,
@@ -166,13 +168,18 @@ class CarAPITests(APITestCase):
         url: str = reverse("car-list")
 
         response: DRFResponse = self.client.get(url, {"city": str(self.almaty.pk)})
-        self.assertEqual([car["car_id"] for car in response.data["results"]], [str(self.car.pk)])
+        self.assertEqual(
+            [car["car_id"] for car in response.data["results"]], [str(self.car.pk)]
+        )
 
         response = self.client.get(url, {"min_price": "12000", "max_price": "30000"})
         self.assertEqual(response.data["count"], 1)
 
         response = self.client.get(url, {"search": "prius"})
-        self.assertEqual([car["car_id"] for car in response.data["results"]], [str(self.cheap_car.pk)])
+        self.assertEqual(
+            [car["car_id"] for car in response.data["results"]],
+            [str(self.cheap_car.pk)],
+        )
 
         response = self.client.get(url, {"ordering": "-price_per_day"})
         self.assertEqual(response.data["results"][0]["car_id"], str(self.car.pk))
@@ -180,7 +187,10 @@ class CarAPITests(APITestCase):
     def test_list_rejects_invalid_filters(self) -> None:
         """Invalid filters return 400."""
         url: str = reverse("car-list")
-        self.assertEqual(self.client.get(url, {"min_price": "500", "max_price": "100"}).status_code, 400)
+        self.assertEqual(
+            self.client.get(url, {"min_price": "500", "max_price": "100"}).status_code,
+            400,
+        )
         self.assertEqual(self.client.get(url, {"city": "not-uuid"}).status_code, 400)
         self.assertEqual(self.client.get(url, {"ordering": "owner"}).status_code, 400)
 
@@ -191,7 +201,9 @@ class CarAPITests(APITestCase):
 
         self.client.force_authenticate(self.other_user)
         with self.captureOnCommitCallbacks(execute=True):
-            response: DRFResponse = self.client.post(url, self.create_payload(), format="json")
+            response: DRFResponse = self.client.post(
+                url, self.create_payload(), format="json"
+            )
         self.assertEqual(response.status_code, 201, response.data)
 
         self.client.force_authenticate(None)
@@ -228,9 +240,13 @@ class CarAPITests(APITestCase):
 
     def test_retrieve_invalid_or_unknown_id(self) -> None:
         """Invalid UUID returns 400, unknown returns 404."""
-        self.assertEqual(self.client.get(reverse("car-detail", args=["123"])).status_code, 400)
         self.assertEqual(
-            self.client.get(reverse("car-detail", args=["00000000-0000-0000-0000-000000000000"])).status_code,
+            self.client.get(reverse("car-detail", args=["123"])).status_code, 400
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("car-detail", args=["00000000-0000-0000-0000-000000000000"])
+            ).status_code,
             404,
         )
 
@@ -239,7 +255,9 @@ class CarAPITests(APITestCase):
     #
     def test_create_requires_authentication(self) -> None:
         """Anonymous users can't create cars."""
-        response: DRFResponse = self.client.post(reverse("car-list"), self.create_payload(), format="json")
+        response: DRFResponse = self.client.post(
+            reverse("car-list"), self.create_payload(), format="json"
+        )
         self.assertIn(response.status_code, (401, 403))
 
     def test_create_sets_owner_and_normalizes_data(self) -> None:
@@ -274,7 +292,9 @@ class CarAPITests(APITestCase):
         url: str = reverse("car-detail", args=[self.car.pk])
 
         self.client.force_authenticate(self.other_user)
-        self.assertEqual(self.client.patch(url, {"color": "red"}, format="json").status_code, 403)
+        self.assertEqual(
+            self.client.patch(url, {"color": "red"}, format="json").status_code, 403
+        )
 
         self.client.force_authenticate(self.owner)
         response: DRFResponse = self.client.patch(url, {"color": "red"}, format="json")
@@ -282,7 +302,9 @@ class CarAPITests(APITestCase):
         self.assertEqual(response.data["color"], "red")
 
         self.client.force_authenticate(self.staff)
-        self.assertEqual(self.client.patch(url, {"seats": 4}, format="json").status_code, 200)
+        self.assertEqual(
+            self.client.patch(url, {"seats": 4}, format="json").status_code, 200
+        )
 
     def test_car_with_open_order_cannot_be_deactivated_or_deleted(self) -> None:
         """Open rental orders protect the car from deactivation and deletion."""
@@ -291,7 +313,10 @@ class CarAPITests(APITestCase):
         url: str = reverse("car-detail", args=[self.car.pk])
 
         self.client.force_authenticate(self.owner)
-        self.assertEqual(self.client.patch(url, {"status": "inactive"}, format="json").status_code, 400)
+        self.assertEqual(
+            self.client.patch(url, {"status": "inactive"}, format="json").status_code,
+            400,
+        )
         self.assertEqual(self.client.delete(url).status_code, 400)
 
     def test_delete_is_soft(self) -> None:
@@ -301,7 +326,9 @@ class CarAPITests(APITestCase):
         self.client.force_authenticate(self.owner)
         self.assertEqual(self.client.delete(url).status_code, 204)
         self.assertEqual(self.client.get(url).status_code, 404)
-        self.assertTrue(Car.objects.filter(pk=self.cheap_car.pk, deleted_at__isnull=False).exists())
+        self.assertTrue(
+            Car.objects.filter(pk=self.cheap_car.pk, deleted_at__isnull=False).exists()
+        )
 
     def test_mine_returns_own_cars_including_inactive(self) -> None:
         """mine lists all cars of the current user."""
@@ -309,6 +336,12 @@ class CarAPITests(APITestCase):
         response: DRFResponse = self.client.get(reverse("car-mine"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 3)
+
+        response = self.client.get(reverse("car-mine"), {"status": "inactive"})
+        self.assertEqual(
+            [car["car_id"] for car in response.data["results"]],
+            [str(self.inactive_car.pk)],
+        )
 
         self.client.force_authenticate(self.other_user)
         self.assertEqual(self.client.get(reverse("car-mine")).data["count"], 0)
@@ -332,16 +365,22 @@ class CarAPITests(APITestCase):
             reason="Repair",
         )
 
-        response: DRFResponse = self.client.get(reverse("car-availability", args=[self.car.pk]), window)
+        response: DRFResponse = self.client.get(
+            reverse("car-availability", args=[self.car.pk]), window
+        )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.data["available"])
-        self.assertEqual(self.client.get(reverse("car-available"), window).data["count"], 0)
+        self.assertEqual(
+            self.client.get(reverse("car-available"), window).data["count"], 0
+        )
 
         later: dict[str, str] = {
             "starts_at": (ends_at + timedelta(days=1)).isoformat(),
             "ends_at": (ends_at + timedelta(days=2)).isoformat(),
         }
-        self.assertEqual(self.client.get(reverse("car-available"), later).data["count"], 2)
+        self.assertEqual(
+            self.client.get(reverse("car-available"), later).data["count"], 2
+        )
 
     def test_availability_requires_valid_period(self) -> None:
         """Period without dates or with end before start returns 400."""
@@ -349,7 +388,9 @@ class CarAPITests(APITestCase):
         now: datetime = timezone.now()
         self.assertEqual(self.client.get(url).status_code, 400)
         self.assertEqual(
-            self.client.get(url, {"starts_at": now.isoformat(), "ends_at": now.isoformat()}).status_code,
+            self.client.get(
+                url, {"starts_at": now.isoformat(), "ends_at": now.isoformat()}
+            ).status_code,
             400,
         )
 

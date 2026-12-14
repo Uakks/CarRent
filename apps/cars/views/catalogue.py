@@ -122,9 +122,7 @@ class CatalogueViewSetMixin(DRFResponseMixin):
         error: Optional[str] = self.get_in_use_error(obj)
         if error:
             return DRFResponse(
-                data={
-                    "details": [error]
-                },
+                data={"details": [error]},
                 status=HTTP_400_BAD_REQUEST,
             )
         with transaction.atomic():
@@ -153,7 +151,9 @@ class BrandViewSet(CatalogueViewSetMixin, ViewSet):
         return None
 
     @validate_serializer_data(serializer_class=CatalogueFiltersSerializer)
-    def list(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def list(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """
         Handle GET requests to list brands (?search=).
 
@@ -172,7 +172,9 @@ class BrandViewSet(CatalogueViewSetMixin, ViewSet):
         return self.list_objects(request=request, filters=kwargs["validated_data"])
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Brand")
-    def retrieve(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def retrieve(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle GET requests to retrieve a brand by ID."""
         return self.get_drf_response(
             request=request,
@@ -181,18 +183,24 @@ class BrandViewSet(CatalogueViewSetMixin, ViewSet):
         )
 
     @validate_serializer_data(serializer_class=BrandCreateSerializer)
-    def create(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def create(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle POST requests to create a brand (staff only)."""
         return self.create_object(request=request, serializer=kwargs["serializer"])
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Brand")
     @validate_serializer_data(serializer_class=BrandCreateSerializer)
-    def partial_update(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def partial_update(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle PATCH requests to rename a brand (staff only)."""
         return self.update_object(request=request, serializer=kwargs["serializer"])
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Brand")
-    def destroy(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def destroy(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle DELETE requests to soft delete a brand without car models (staff only)."""
         return self.destroy_object(kwargs["object"])
 
@@ -221,7 +229,9 @@ class CarModelViewSet(CatalogueViewSetMixin, ViewSet):
         return None
 
     @validate_serializer_data(serializer_class=CarModelFiltersSerializer)
-    def list(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def list(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """
         Handle GET requests to list car models (?brand=, ?search=).
 
@@ -240,7 +250,9 @@ class CarModelViewSet(CatalogueViewSetMixin, ViewSet):
         return self.list_objects(request=request, filters=kwargs["validated_data"])
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Car model")
-    def retrieve(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def retrieve(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle GET requests to retrieve a car model by ID."""
         return self.get_drf_response(
             request=request,
@@ -249,18 +261,24 @@ class CarModelViewSet(CatalogueViewSetMixin, ViewSet):
         )
 
     @validate_serializer_data(serializer_class=CarModelCreateSerializer)
-    def create(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def create(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle POST requests to create a car model (staff only)."""
         return self.create_object(request=request, serializer=kwargs["serializer"])
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Car model")
     @validate_serializer_data(serializer_class=CarModelCreateSerializer)
-    def partial_update(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def partial_update(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle PATCH requests to update a car model (staff only)."""
         return self.update_object(request=request, serializer=kwargs["serializer"])
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Car model")
-    def destroy(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def destroy(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle DELETE requests to soft delete a car model not used by cars (staff only)."""
         return self.destroy_object(kwargs["object"])
 
@@ -283,7 +301,9 @@ class CityViewSet(CatalogueViewSetMixin, ViewSet):
         return None
 
     @validate_serializer_data(serializer_class=CatalogueFiltersSerializer)
-    def list(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def list(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """
         Handle GET requests to list cities (?search= in any language).
 
@@ -302,7 +322,9 @@ class CityViewSet(CatalogueViewSetMixin, ViewSet):
         return self.list_objects(request=request, filters=kwargs["validated_data"])
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="City")
-    def retrieve(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def retrieve(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle GET requests to retrieve a city by ID."""
         return self.get_drf_response(
             request=request,
@@ -311,17 +333,23 @@ class CityViewSet(CatalogueViewSetMixin, ViewSet):
         )
 
     @validate_serializer_data(serializer_class=CityCreateSerializer)
-    def create(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def create(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle POST requests to create a city (staff only)."""
         return self.create_object(request=request, serializer=kwargs["serializer"])
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="City")
     @validate_serializer_data(serializer_class=CityCreateSerializer)
-    def partial_update(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def partial_update(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle PATCH requests to update a city (staff only)."""
         return self.update_object(request=request, serializer=kwargs["serializer"])
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="City")
-    def destroy(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def destroy(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle DELETE requests to soft delete a city without cars (staff only)."""
         return self.destroy_object(kwargs["object"])

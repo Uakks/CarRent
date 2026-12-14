@@ -72,9 +72,7 @@ def lock_car(car: Car) -> Car:
 def forbidden_response() -> DRFResponse:
     """Get 403 response for records of somebody else's car."""
     return DRFResponse(
-        data={
-            "details": [_("You can only manage records for your own cars.")]
-        },
+        data={"details": [_("You can only manage records for your own cars.")]},
         status=HTTP_403_FORBIDDEN,
     )
 
@@ -97,7 +95,9 @@ class CarPhotoViewSet(DRFResponseMixin, ViewSet):
             return [AllowAny()]
         return [IsAuthenticated(), IsCarRecordOwnerOrStaff()]
 
-    def __position_error(self, car: Car, position: int, photo: Optional[CarPhoto] = None) -> Optional[DRFResponse]:
+    def __position_error(
+        self, car: Car, position: int, photo: Optional[CarPhoto] = None
+    ) -> Optional[DRFResponse]:
         """Get 400 response if the position is already used by another photo of the car."""
         photos: QuerySet[CarPhoto] = CarPhoto.objects.filter(
             car=car,
@@ -109,14 +109,14 @@ class CarPhotoViewSet(DRFResponseMixin, ViewSet):
         if not photos.exists():
             return None
         return DRFResponse(
-            data={
-                "position": [_("This position is already in use.")]
-            },
+            data={"position": [_("This position is already in use.")]},
             status=HTTP_400_BAD_REQUEST,
         )
 
     @validate_serializer_data(serializer_class=CarPhotosFiltersSerializer)
-    def list(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def list(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """
         Handle GET requests to list photos of one car (?car=<car_id>).
         Photos of inactive cars are visible only to the owner and staff.
@@ -137,11 +137,11 @@ class CarPhotoViewSet(DRFResponseMixin, ViewSet):
             pk=kwargs["validated_data"]["car"],
             deleted_at__isnull=True,
         ).first()
-        if car is None or (car.status != Car.Status.ACTIVE and not may_manage_car(request.user, car)):
+        if car is None or (
+            car.status != Car.Status.ACTIVE and not may_manage_car(request.user, car)
+        ):
             return DRFResponse(
-                data={
-                    "details": [_("Car hasn't been found.")]
-                },
+                data={"details": [_("Car hasn't been found.")]},
                 status=HTTP_404_NOT_FOUND,
             )
 
@@ -153,7 +153,9 @@ class CarPhotoViewSet(DRFResponseMixin, ViewSet):
         )
 
     @validate_serializer_data(serializer_class=CarPhotoCreateSerializer)
-    def create(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def create(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """
         Handle POST requests (multipart/form-data: car, image, position) to upload a photo.
 
@@ -193,7 +195,9 @@ class CarPhotoViewSet(DRFResponseMixin, ViewSet):
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Photo")
     @validate_serializer_data(serializer_class=CarPhotoUpdateSerializer)
-    def partial_update(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def partial_update(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """
         Handle PATCH requests to change the position of a photo.
 
@@ -232,7 +236,9 @@ class CarPhotoViewSet(DRFResponseMixin, ViewSet):
         )
 
     @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Photo")
-    def destroy(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def destroy(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """
         Handle DELETE requests to soft delete a photo.
 
@@ -263,7 +269,10 @@ class AvailabilityBlockViewSet(DRFResponseMixin, ViewSet):
     A block can't overlap rental orders or other blocks of the car.
     """
 
-    permission_classes = (IsAuthenticated, IsCarRecordOwnerOrStaff,)
+    permission_classes = (
+        IsAuthenticated,
+        IsCarRecordOwnerOrStaff,
+    )
     queryset = AvailabilityBlock.objects.select_related("car")
     serializer_class = AvailabilityBlockBaseSerializer
 
@@ -277,26 +286,26 @@ class AvailabilityBlockViewSet(DRFResponseMixin, ViewSet):
         """Get 400 response if the period overlaps a rental order or another block."""
         if blocking_orders(car.pk, starts_at, ends_at).exists():
             return DRFResponse(
-                data={
-                    "starts_at": [_("This period overlaps a rental order.")]
-                },
+                data={"starts_at": [_("This period overlaps a rental order.")]},
                 status=HTTP_400_BAD_REQUEST,
             )
 
-        blocks: QuerySet[AvailabilityBlock] = overlapping_blocks(car.pk, starts_at, ends_at)
+        blocks: QuerySet[AvailabilityBlock] = overlapping_blocks(
+            car.pk, starts_at, ends_at
+        )
         if block is not None:
             blocks = blocks.exclude(pk=block.pk)
         if blocks.exists():
             return DRFResponse(
-                data={
-                    "starts_at": [_("This period overlaps an availability block.")]
-                },
+                data={"starts_at": [_("This period overlaps an availability block.")]},
                 status=HTTP_400_BAD_REQUEST,
             )
         return None
 
     @validate_serializer_data(serializer_class=CarRecordFiltersSerializer)
-    def list(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def list(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """
         Handle GET requests to list blocks of the user's cars (?car= to filter).
 
@@ -331,8 +340,12 @@ class AvailabilityBlockViewSet(DRFResponseMixin, ViewSet):
             paginator=CustomPageNumberPagination(),
         )
 
-    @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Availability block")
-    def retrieve(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    @find_queryset_object_by_query_pk(
+        queryset=queryset, entity_name="Availability block"
+    )
+    def retrieve(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle GET requests to retrieve a block (owner of the car or staff)."""
         block: AvailabilityBlock = kwargs["object"]
         self.check_object_permissions(request=request, obj=block)
@@ -343,7 +356,9 @@ class AvailabilityBlockViewSet(DRFResponseMixin, ViewSet):
         )
 
     @validate_serializer_data(serializer_class=AvailabilityBlockCreateSerializer)
-    def create(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def create(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """
         Handle POST requests to create a block: {car, starts_at, ends_at, reason}.
 
@@ -383,9 +398,13 @@ class AvailabilityBlockViewSet(DRFResponseMixin, ViewSet):
             status_code=HTTP_201_CREATED,
         )
 
-    @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Availability block")
+    @find_queryset_object_by_query_pk(
+        queryset=queryset, entity_name="Availability block"
+    )
     @validate_serializer_data(serializer_class=AvailabilityBlockUpdateSerializer)
-    def partial_update(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    def partial_update(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """
         Handle PATCH requests to change the period or reason of a block.
 
@@ -424,8 +443,12 @@ class AvailabilityBlockViewSet(DRFResponseMixin, ViewSet):
             serializer_class=AvailabilityBlockListSerializer,
         )
 
-    @find_queryset_object_by_query_pk(queryset=queryset, entity_name="Availability block")
-    def destroy(self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> DRFResponse:
+    @find_queryset_object_by_query_pk(
+        queryset=queryset, entity_name="Availability block"
+    )
+    def destroy(
+        self, request: DRFRequest, *args: tuple[Any, ...], **kwargs: dict[str, Any]
+    ) -> DRFResponse:
         """Handle DELETE requests to soft delete a block (owner of the car or staff)."""
         block: AvailabilityBlock = kwargs["object"]
         self.check_object_permissions(request=request, obj=block)

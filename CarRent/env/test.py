@@ -1,4 +1,4 @@
-from CarRent.env.local import *
+from CarRent.base import *  # noqa: F403
 
 CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 RATE_LIMIT_REDIS_URL = None

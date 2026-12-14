@@ -1,4 +1,4 @@
-from celery import shared_task
+from celery import Task, shared_task
 from django.utils import timezone, translation
 
 from .caches import (
@@ -19,11 +19,15 @@ from .services import get_matching_cars_for_preference
     retry_backoff=True,
     max_retries=3,
 )
-def refresh_single_preference_matches(self, preference_id: str) -> dict:
+def refresh_single_preference_matches(
+    self: Task, preference_id: str
+) -> dict[str, str | bool | int | list[str]]:
     """Recalculate and cache match summary for one saved preference."""
     preference = (
         MatchingPreference.objects.select_related("user", "city", "category", "brand")
-        .filter(pk=preference_id, deleted_at__isnull=True, user__deleted_at__isnull=True)
+        .filter(
+            pk=preference_id, deleted_at__isnull=True, user__deleted_at__isnull=True
+        )
         .first()
     )
     if preference is None:
@@ -62,7 +66,7 @@ def refresh_single_preference_matches(self, preference_id: str) -> dict:
     retry_backoff=True,
     max_retries=3,
 )
-def refresh_saved_matches(self) -> int:
+def refresh_saved_matches(self: Task) -> int:
     """Periodic Celery Beat task: refresh match summaries for all active preferences."""
     preference_ids = list(
         MatchingPreference.objects.filter(

@@ -44,7 +44,11 @@ def refresh_car_summaries() -> int:
     """
     queued_cnt: int = 0
     car_id: Any
-    for car_id in Car.objects.filter(deleted_at__isnull=True).values_list("pk", flat=True).iterator():
+    for car_id in (
+        Car.objects.filter(deleted_at__isnull=True)
+        .values_list("pk", flat=True)
+        .iterator()
+    ):
         refresh_car_summary.delay(str(car_id))
         queued_cnt += 1
     return queued_cnt
